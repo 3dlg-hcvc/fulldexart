@@ -1,0 +1,400 @@
+{
+ "origin": [
+  0.14832794967967947,
+  0.5457406300761758,
+  0.3278657374160863
+ ],
+ "frame": "the asset's Y-up frame turned to Z up: (x, y, z) -> (x, -z, y)",
+ "axis": [
+  0.0,
+  0.0,
+  1.0
+ ],
+ "joint_origin": [
+  0.2385555421047232,
+  0.03225831625376663,
+  -0.15894359243994094
+ ],
+ "joint_type": "revolute",
+ "support_half_m": 0.5186749994754791,
+ "tip": [
+  -0.11575790040725449,
+  -0.05539357315225346,
+  -0.10984181127879944
+ ],
+ "hero": 75168,
+ "label": "Refrigerator door",
+ "note": "",
+ "defaults": {
+  "mu": 0.85,
+  "l0": 70,
+  "l1": 100,
+  "r_pad": 8,
+  "r_min": 3,
+  "d0": 20,
+  "d1": 50,
+  "S": 1.5,
+  "kappa": 1.0
+ },
+ "phys_ref": 0.1825412879987708,
+ "n_usable": 8643,
+ "np": {
+  "joint_type": "revolute",
+  "axis": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "centre": [
+   0.2385555421047232,
+   0.03225831625376663,
+   -0.13575064723277674
+  ],
+  "half": 0.5186749994754791,
+  "E_open": 0.0,
+  "E_hold": 0.0,
+  "has_torso": true,
+  "d_min": 0.5814710392663572,
+  "torso": [
+   0.19222470886696433,
+   -0.6080743497230108,
+   -0.28297540132785426
+  ]
+ },
+ "np_n_usable": 10831,
+ "np_n_usable_close": 32118,
+ "np_Z": 0.17929734141511303,
+ "np_seeds": [
+  43616,
+  22762,
+  55608,
+  57203
+ ],
+ "orientation": {
+  "n": 3000,
+  "outward": 0.873,
+  "inward": 0.037333333333333336,
+  "ambiguous": 0.08966666666666667
+ },
+ "torso_source": {
+  "source": "episode stance"
+ },
+ "episode": "refrigerator__open_door__f4bdfa33p2__fi_on_demand",
+ "layout": {
+  "V": {
+   "offset": 0,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "N": {
+   "offset": 947784,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "F": {
+   "offset": 1895568,
+   "count": 473799,
+   "shape": [
+    157933,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "bodyV": {
+   "offset": 3790764,
+   "count": 95823,
+   "shape": [
+    31941,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "bodyF": {
+   "offset": 4174056,
+   "count": 64092,
+   "shape": [
+    21364,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "Q": {
+   "offset": 4430424,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "nq": {
+   "offset": 5378208,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "ok": {
+   "offset": 6325992,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "tilt_p": {
+   "offset": 6641920,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "tilt_q": {
+   "offset": 6957848,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "L_mm": {
+   "offset": 7273776,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "r_p": {
+   "offset": 7589704,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "r_q": {
+   "offset": 7905632,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "e_mat": {
+   "offset": 8221560,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "edge_mm": {
+   "offset": 8537488,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "G": {
+   "offset": 8853416,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "F_net": {
+   "offset": 9169344,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "M_perp": {
+   "offset": 9485272,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "rho": {
+   "offset": 9801200,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "load_q": {
+   "offset": 10117128,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "cov": {
+   "offset": 10433056,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "flat": {
+   "offset": 10748984,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "omega": {
+   "offset": 11064912,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "stored_Q": {
+   "offset": 11380840,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "stored_usable": {
+   "offset": 11696768,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "fP": {
+   "offset": 12012696,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "fQ": {
+   "offset": 12960480,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_v": {
+   "offset": 13908264,
+   "count": 236946,
+   "shape": [
+    78982,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_r": {
+   "offset": 14856048,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_dR": {
+   "offset": 15171976,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_cov": {
+   "offset": 15487904,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_flat": {
+   "offset": 15803832,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_valid": {
+   "offset": 16119760,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_d": {
+   "offset": 16435688,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_Q": {
+   "offset": 16751616,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_usable": {
+   "offset": 17067544,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_Q_close": {
+   "offset": 17383472,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  },
+  "np_usable_close": {
+   "offset": 17699400,
+   "count": 78982,
+   "shape": [
+    78982
+   ],
+   "dtype": "f32"
+  }
+ },
+ "bytes": 18015328
+}

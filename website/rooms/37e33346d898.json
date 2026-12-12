@@ -1,0 +1,1 @@
+{"key":"37e33346d898","cell":[0.5,0.5,0.6],"groups":{"floor":{"V":"floor/V","N":"floor/N","F":"floor/F","faces":115}},"layout":{"floor/V":{"offset":0,"count":822,"shape":[274,3],"dtype":"f32"},"floor/N":{"offset":3288,"count":822,"shape":[274,3],"dtype":"i8"},"floor/F":{"offset":4112,"count":345,"shape":[115,3],"dtype":"u32"}}}

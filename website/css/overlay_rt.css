@@ -1,0 +1,55 @@
+@font-face { font-family: "LibSans"; src: url("../vendor/fonts/LiberationSans-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "LibSans"; src: url("../vendor/fonts/LiberationSans-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "LibSans"; src: url("../vendor/fonts/LiberationSans-Italic.ttf"); font-weight: 400; font-style: italic; }
+.ovl { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none;
+  font-family: "LibSans", Arial, sans-serif; color: #1b2230; -webkit-font-smoothing: antialiased;
+  --ink: #1b2230; --ink2: #475164; --mute: #9aa3b2; --line: #dfe4eb; --good: #2166ac; --bad: #c62828; --accent: #6a3fc4; }
+.ovl * { box-sizing: border-box; }
+.ovl .item { position: absolute; will-change: opacity, transform; }
+.ovl .title {font-size: 74px; font-weight: 700; letter-spacing: -.5px; color: var(--ink); }
+.ovl .subtitle {font-size: 34px; color: var(--ink2); }
+.ovl .term {font-size: 36px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.92); padding: 8px 16px 10px; border-radius: 10px;
+  box-shadow: 0 3px 16px rgba(20, 30, 50, .12); white-space: nowrap; }
+.ovl .term.small {font-size: 28px; padding: 6px 12px 7px; }
+.ovl .term.mid {font-size: 31px; }
+.ovl .word {font-size: 30px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 6px #fff, 0 0 12px #fff, 0 0 18px #fff; }
+.ovl .word.good {color: var(--good); }
+.ovl .word.bad {color: var(--bad); }
+.ovl .word.ink {color: var(--ink); }
+.ovl .word.accent {color: var(--accent); }
+.ovl .colorbar {display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 700; color: var(--ink2); background: rgba(255,255,255,.9);
+  padding: 8px 16px; border-radius: 10px; box-shadow: 0 3px 14px rgba(20, 30, 50, .10); }
+.ovl .colorbar .bar {width: 260px; height: 18px; border-radius: 9px; }
+.ovl .caption {font-size: 30px; color: var(--ink2); background: rgba(255,255,255,.9); padding: 8px 16px; border-radius: 10px; }
+.ovl .card {background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(20,30,50,.14); padding: 22px 28px; font-family: Arial, 'Liberation Sans', sans-serif; color: #1b2230; }
+.ovl .big {font-size: 86px; font-weight: 700; letter-spacing: -1px; }
+.ovl .sub {font-size: 36px; color: #3a4456; }
+.ovl .small2 {font-size: 28px; color: #3a4456; }
+.ovl .barrow {display: flex; align-items: center; gap: 16px; margin: 12px 0; font-size: 30px; }
+.ovl .barrow .nm {width: 210px; text-align: right; font-weight: 700; }
+.ovl .barrow .track {flex: 1; height: 30px; background: #eef1f5; border-radius: 6px; overflow: hidden; }
+.ovl .barrow .fill {height: 100%; width: 0; background: #8d97a8; border-radius: 6px; }
+.ovl .barrow.ours .fill {background: #6a3fc4; }
+.ovl .barrow .val {width: 90px; font-weight: 700; }
+.ovl .thumbrow {display: flex; gap: 14px; }
+.ovl .thumbrow figure {margin: 0; width: 210px; }
+.ovl .thumbrow img {width: 210px; height: 150px; object-fit: cover; border-radius: 10px; }
+.ovl .thumbrow figcaption {font-size: 26px; font-weight: 700; text-align: center; margin-top: 6px; color: #1b2230; }
+.ovl .stat {display: inline-block; margin: 0 26px; text-align: center; }
+.ovl .stat b {display: block; font-size: 64px; }
+.ovl .stat span {font-size: 28px; color: #3a4456; }
+.ovl .gauge {display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 700; color: #1b2230; background: rgba(255,255,255,.92);
+  padding: 10px 16px; border-radius: 10px; box-shadow: 0 2px 10px rgba(20,30,50,.10); }
+.ovl .gauge .track {position: relative; width: 360px; height: 22px; border-radius: 11px; background: #e9edf2; overflow: hidden; }
+.ovl .gauge .fill {position: absolute; left: 0; top: 0; height: 100%; width: 0; border-radius: 11px;
+  background: linear-gradient(90deg,#3e4cc4,#2fa7f4,#2fe0b0,#a8f04c,#f6c63a,#f26b22,#b8261b); background-size: 360px 100%; }
+.ovl .gauge .tick {position: absolute; top: -4px; width: 3px; height: 30px; background: #1b2230; }
+.ovl .gauge .lab {font-size: 26px; font-weight: 700; color: #3a4456; }
+.ovl .ruler {position: relative; width: 640px; height: 92px; font-size: 26px; font-weight: 700; color: #1b2230; background: rgba(255,255,255,.92);
+  border-radius: 10px; padding: 10px 18px; box-shadow: 0 2px 10px rgba(20,30,50,.10); }
+.ovl .ruler .bar {position: absolute; left: 18px; top: 18px; width: 640px; height: 18px; border-radius: 9px;
+  background: linear-gradient(90deg,#3e4cc4 0%,#3e4cc4 70%,#f6c63a 80%,#b8261b 100%); opacity: .85; }
+.ovl .ruler .fill {position: absolute; left: 18px; top: 44px; height: 10px; width: 0; border-radius: 5px; background: #1b2230; }
+.ovl .ruler .t {position: absolute; top: 58px; transform: translateX(-50%); font-size: 24px; color: #3a4456; }
+.ovl .formula {font-size: 34px; color: #1b2230; background: rgba(255,255,255,.92); padding: 10px 18px; border-radius: 10px; box-shadow: 0 2px 10px rgba(20,30,50,.10); }
+.ovl svg.leader { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; pointer-events: none; }

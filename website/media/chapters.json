@@ -1,0 +1,86 @@
+[
+ {
+  "name": "ch_intro",
+  "title": "Intro",
+  "section": "intro",
+  "seconds": 18.73
+ },
+ {
+  "name": "ch_motivation",
+  "title": "Motivation",
+  "section": "intro",
+  "seconds": 18.6
+ },
+ {
+  "name": "ch_overview",
+  "title": "Overview",
+  "section": "intro",
+  "seconds": 41.77
+ },
+ {
+  "name": "ch_task",
+  "title": "Task",
+  "section": "method",
+  "seconds": 5.7
+ },
+ {
+  "name": "ch_affordance_field",
+  "title": "Affordance field",
+  "section": "method",
+  "seconds": 28.47
+ },
+ {
+  "name": "ch_grasp",
+  "title": "Grasp",
+  "section": "method",
+  "seconds": 28.2
+ },
+ {
+  "name": "ch_key_poses",
+  "title": "Key poses",
+  "section": "method",
+  "seconds": 22.3
+ },
+ {
+  "name": "ch_motion",
+  "title": "Motion",
+  "section": "method",
+  "seconds": 9.0
+ },
+ {
+  "name": "ch_hand_sim",
+  "title": "Hand sim",
+  "section": "method",
+  "seconds": 11.27
+ },
+ {
+  "name": "ch_dataset",
+  "title": "Dataset",
+  "section": "data",
+  "seconds": 31.13
+ },
+ {
+  "name": "ch_parahome_evaluation",
+  "title": "ParaHome evaluation",
+  "section": "results",
+  "seconds": 39.73
+ },
+ {
+  "name": "ch_applications",
+  "title": "Applications",
+  "section": "results",
+  "seconds": 25.9
+ },
+ {
+  "name": "ch_robot_demo",
+  "title": "Robot demo",
+  "section": "results",
+  "seconds": 24.83
+ },
+ {
+  "name": "ch_outro",
+  "title": "Outro",
+  "section": "outro",
+  "seconds": 13.9
+ }
+]

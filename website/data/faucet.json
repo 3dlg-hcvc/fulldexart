@@ -1,0 +1,399 @@
+{
+ "origin": [
+  -1.2361137837506413,
+  4.627068826053919,
+  0.9717685728707117
+ ],
+ "frame": "world, Z up",
+ "axis": [
+  0.02220189789718218,
+  -0.6799578791986215,
+  0.7329149734078818
+ ],
+ "joint_origin": [
+  0.013217850724613678,
+  -0.010413501056879326,
+  -0.009597165136695396
+ ],
+ "joint_type": "revolute",
+ "support_half_m": 0.019655355502929052,
+ "tip": [
+  -0.0009938833445175543,
+  0.041275669014627425,
+  0.04136260927188107
+ ],
+ "hero": 424,
+ "label": "Faucet lever",
+ "note": "a slim lever turning about a tilted axis (the presentation's example)",
+ "defaults": {
+  "mu": 0.85,
+  "l0": 70,
+  "l1": 100,
+  "r_pad": 8,
+  "r_min": 3,
+  "d0": 20,
+  "d1": 50,
+  "S": 1.5,
+  "kappa": 1.0
+ },
+ "phys_ref": 0.03816919917731093,
+ "n_usable": 1937,
+ "np": {
+  "joint_type": "revolute",
+  "axis": [
+   0.02220189789718218,
+   -0.6799578791986215,
+   0.7329149734078818
+  ],
+  "centre": [
+   0.013201681357119632,
+   -0.009918296147814587,
+   -0.010130938042138493
+  ],
+  "half": 0.019655355502929052,
+  "E_open": 0.0,
+  "E_hold": 0.0229,
+  "has_torso": true,
+  "d_min": 0.6104636618292908,
+  "torso": [
+   0.09240765166233755,
+   0.6240468691555838,
+   0.22314165538169917
+  ]
+ },
+ "np_n_usable": 2151,
+ "np_n_usable_close": 2254,
+ "np_Z": 0.03673836341837195,
+ "np_seeds": [
+  4264,
+  4375,
+  3994
+ ],
+ "orientation": {
+  "n": 3000,
+  "outward": 0.633,
+  "inward": 0.009333333333333334,
+  "ambiguous": 0.35766666666666663
+ },
+ "torso_source": {
+  "source": "chord_only_round.stance_torso"
+ },
+ "episode": null,
+ "layout": {
+  "V": {
+   "offset": 0,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "N": {
+   "offset": 58020,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "F": {
+   "offset": 116040,
+   "count": 29010,
+   "shape": [
+    9670,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "bodyV": {
+   "offset": 232080,
+   "count": 493038,
+   "shape": [
+    164346,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "bodyF": {
+   "offset": 2204232,
+   "count": 164346,
+   "shape": [
+    54782,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "Q": {
+   "offset": 2861616,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "nq": {
+   "offset": 2919636,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "ok": {
+   "offset": 2977656,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "tilt_p": {
+   "offset": 2996996,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "tilt_q": {
+   "offset": 3016336,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "L_mm": {
+   "offset": 3035676,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "r_p": {
+   "offset": 3055016,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "r_q": {
+   "offset": 3074356,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "e_mat": {
+   "offset": 3093696,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "edge_mm": {
+   "offset": 3113036,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "G": {
+   "offset": 3132376,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "F_net": {
+   "offset": 3151716,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "M_perp": {
+   "offset": 3171056,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "rho": {
+   "offset": 3190396,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "load_q": {
+   "offset": 3209736,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "cov": {
+   "offset": 3229076,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "flat": {
+   "offset": 3248416,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "omega": {
+   "offset": 3267756,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "stored_Q": {
+   "offset": 3287096,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "stored_usable": {
+   "offset": 3306436,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "fP": {
+   "offset": 3325776,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "fQ": {
+   "offset": 3383796,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_v": {
+   "offset": 3441816,
+   "count": 14505,
+   "shape": [
+    4835,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_r": {
+   "offset": 3499836,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_dR": {
+   "offset": 3519176,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_cov": {
+   "offset": 3538516,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_flat": {
+   "offset": 3557856,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_valid": {
+   "offset": 3577196,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_d": {
+   "offset": 3596536,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_Q": {
+   "offset": 3615876,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_usable": {
+   "offset": 3635216,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_Q_close": {
+   "offset": 3654556,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  },
+  "np_usable_close": {
+   "offset": 3673896,
+   "count": 4835,
+   "shape": [
+    4835
+   ],
+   "dtype": "f32"
+  }
+ },
+ "bytes": 3693236
+}

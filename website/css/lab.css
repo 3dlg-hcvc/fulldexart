@@ -1,0 +1,49 @@
+.lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) 430px; height: calc(100vh - 56px); }
+.stage { position: relative; background: var(--stage); min-height: 360px; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.legend { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent); padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--ink2); }
+.legend .ramp { display: inline-block; width: 180px; height: 12px; border-radius: 6px;
+  background: linear-gradient(90deg, #3e4cc4, #2fa7f4, #2fe0b0, #a8f04c, #f6c63a, #f26b22, #b8261b); }
+.hint { position: absolute; left: 16px; top: 12px; margin: 0; font-size: 13px; color: var(--mute); }
+.loading { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); margin: 0; font-weight: 700; color: var(--mute); }
+.panel { overflow-y: auto; padding: 18px 20px 40px; border-left: 1px solid var(--line); background: var(--bg); }
+.block { margin-bottom: 14px; }
+.blabel { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--mute); margin-bottom: 6px; }
+.parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.parts button, .terms button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 9px; cursor: pointer; }
+.parts button { padding: 6px 4px; font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.parts button.on, .terms button.on { border-color: var(--accent); background: var(--accent-soft); }
+.part-note { margin: 6px 0 0; font-size: 13px; color: var(--mute); }
+.terms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.terms .tg { grid-column: 1 / -1; font-size: 11.5px; font-weight: 700; color: var(--mute); margin: 6px 0 -2px; }
+.terms button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; }
+.terms button .sym { font-size: 16px; font-weight: 800; font-family: "Times New Roman", serif; font-style: italic; }
+.terms button .nm { font-size: 10.5px; color: var(--mute); text-align: center; line-height: 1.15; }
+.terms button.child { background: var(--soft); border-style: dashed; }
+.terms button.child .sym { font-size: 14px; }
+.card .sense { display: flex; gap: 14px; align-items: center; font-size: 13px; font-weight: 600; color: var(--ink2); margin: 2px 0 6px; }
+.card .sense label { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; }
+.card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 6px 0 12px; background: var(--soft); }
+.card .tname { font-weight: 800; font-size: 16px; }
+.card .tsym { font-family: "Times New Roman", serif; font-style: italic; font-size: 18px; color: var(--accent); }
+.card .tf { overflow-x: auto; margin: 4px 0; }
+.card .what { font-size: 13.5px; line-height: 1.5; color: var(--ink2); margin: 4px 0 8px; }
+.card .sl { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; font-size: 13px; margin: 8px 0; }
+.card .sl span { grid-column: 1 / 3; color: var(--ink2); font-weight: 600; }
+.card .sl input { width: 100%; accent-color: var(--accent); }
+.card .sl output { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12.5px; text-align: right; min-width: 110px; }
+.card .toggles { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; margin: 4px 0 6px; }
+.card .idle { font-size: 12px; color: var(--mute); margin: 6px 0 0; line-height: 1.4; }
+.card .reset { margin-top: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; font-size: 12.5px; font-weight: 600; }
+.readout { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; margin-bottom: 14px; font-size: 13px; min-height: 30px; }
+.readout:empty { display: none; }
+.readout .row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.readout .row:last-child { border-bottom: none; }
+.readout .row span { color: var(--mute); }
+.note { font-size: 12.5px; color: var(--mute); line-height: 1.5; }
+@media (max-width: 900px) {
+  .lab-grid { grid-template-columns: 1fr; height: auto; }
+  .stage { height: 62vh; }
+  .panel { border-left: none; border-top: 1px solid var(--line); padding: 16px 16px 40px; }
+}

@@ -1,0 +1,399 @@
+{
+ "origin": [
+  -1.099414941741199e-08,
+  -0.07224968117680704,
+  0.2085510678286475
+ ],
+ "frame": "the asset's Y-up frame turned to Z up: (x, y, z) -> (x, -z, y)",
+ "axis": [
+  1.0,
+  0.0,
+  0.0
+ ],
+ "joint_origin": [
+  0.3049999883443844,
+  0.0010083503718298636,
+  -0.10820864099058951
+ ],
+ "joint_type": "revolute",
+ "support_half_m": 0.304999977350235,
+ "tip": [
+  0.006812997768100853,
+  -0.0227359272709185,
+  0.11404596688200187
+ ],
+ "hero": 14776,
+ "label": "Microwave door",
+ "note": "",
+ "defaults": {
+  "mu": 0.85,
+  "l0": 70,
+  "l1": 100,
+  "r_pad": 8,
+  "r_min": 3,
+  "d0": 20,
+  "d1": 50,
+  "S": 1.5,
+  "kappa": 1.0
+ },
+ "phys_ref": 0.07940700849552229,
+ "n_usable": 10936,
+ "np": {
+  "joint_type": "revolute",
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "centre": [
+   1.099414941741199e-08,
+   0.0010083503718298636,
+   -0.10820864099058951
+  ],
+  "half": 0.304999977350235,
+  "E_open": 0.2134,
+  "E_hold": 3.3367,
+  "has_torso": true,
+  "d_min": 0.6198512544617684,
+  "torso": [
+   -0.027391091335349844,
+   -0.6587246104847517,
+   0.159866184415485
+  ]
+ },
+ "np_n_usable": 8024,
+ "np_n_usable_close": 34123,
+ "np_Z": 0.11213627610209534,
+ "np_seeds": [
+  16326,
+  11506,
+  4082
+ ],
+ "orientation": {
+  "n": 3000,
+  "outward": 0.9726666666666667,
+  "inward": 0.011,
+  "ambiguous": 0.01633333333333332
+ },
+ "torso_source": {
+  "source": "episode stance"
+ },
+ "episode": "microwave__open_door__30e4d5f2__on_demand",
+ "layout": {
+  "V": {
+   "offset": 0,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "N": {
+   "offset": 803616,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "F": {
+   "offset": 1607232,
+   "count": 401376,
+   "shape": [
+    133792,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "bodyV": {
+   "offset": 3212736,
+   "count": 9126,
+   "shape": [
+    3042,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "bodyF": {
+   "offset": 3249240,
+   "count": 5472,
+   "shape": [
+    1824,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "Q": {
+   "offset": 3271128,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "nq": {
+   "offset": 4074744,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "ok": {
+   "offset": 4878360,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "tilt_p": {
+   "offset": 5146232,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "tilt_q": {
+   "offset": 5414104,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "L_mm": {
+   "offset": 5681976,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "r_p": {
+   "offset": 5949848,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "r_q": {
+   "offset": 6217720,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "e_mat": {
+   "offset": 6485592,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "edge_mm": {
+   "offset": 6753464,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "G": {
+   "offset": 7021336,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "F_net": {
+   "offset": 7289208,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "M_perp": {
+   "offset": 7557080,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "rho": {
+   "offset": 7824952,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "load_q": {
+   "offset": 8092824,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "cov": {
+   "offset": 8360696,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "flat": {
+   "offset": 8628568,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "omega": {
+   "offset": 8896440,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "stored_Q": {
+   "offset": 9164312,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "stored_usable": {
+   "offset": 9432184,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "fP": {
+   "offset": 9700056,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "fQ": {
+   "offset": 10503672,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_v": {
+   "offset": 11307288,
+   "count": 200904,
+   "shape": [
+    66968,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_r": {
+   "offset": 12110904,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_dR": {
+   "offset": 12378776,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_cov": {
+   "offset": 12646648,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_flat": {
+   "offset": 12914520,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_valid": {
+   "offset": 13182392,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_d": {
+   "offset": 13450264,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_Q": {
+   "offset": 13718136,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_usable": {
+   "offset": 13986008,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_Q_close": {
+   "offset": 14253880,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  },
+  "np_usable_close": {
+   "offset": 14521752,
+   "count": 66968,
+   "shape": [
+    66968
+   ],
+   "dtype": "f32"
+  }
+ },
+ "bytes": 14789624
+}

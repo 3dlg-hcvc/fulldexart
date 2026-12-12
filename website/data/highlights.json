@@ -1,0 +1,84 @@
+{
+ "method.0": [
+  "FullDexArt generates full-body interactions with articulated objects in furnished scenes",
+  "hand trajectory via analytical grasp synthesis and full-body motion generation given the generated wrist trajectory",
+  "simulate a deformable hand, resulting in force-driven part motion"
+ ],
+ "intro.1": [
+  "This movement requires tightly coordinated full-body motion and fine-grained grasping"
+ ],
+ "intro.2": [
+  "articulated object interaction data remains limited in scale and diversity",
+  "poor hand-object alignment, with only 33% to 61% of captured interactions being replayable in physical simulation"
+ ],
+ "method.1": [
+  "<em>virtual fingers</em>",
+  "parts of the hand that act together as a unit",
+  "We represent hand configurations computationally as <em>grasp templates</em>"
+ ],
+ "method.2": [
+  "articulation-aware grasp affordance field indicating where a hand can squeeze an object part"
+ ],
+ "method.3": [
+  "before placing any hand on the object to facilitate cheap search"
+ ],
+ "method.4": [
+  "<em>part chord</em> on the object geometry – a line segment connecting two opposed regions",
+  "<em>grasp chord</em> – a corresponding segment between the opposed virtual fingers"
+ ],
+ "method.5": [
+  "<em>physics score</em>",
+  "models how effectively a squeeze at a part chord drives the motion"
+ ],
+ "method.6": [
+  "learned wrist comfort model to quickly score the wrist's position and orientation"
+ ],
+ "method.12": [
+  "we use gradient-based optimization for finer contact"
+ ],
+ "method.13": [
+  "plan the interaction, i.e., where to stand",
+  "key body poses using a pose prior",
+  "motion prior to generate human motion given the key poses"
+ ],
+ "method.15": [
+  "We model the density of a body pose"
+ ],
+ "method.16": [
+  "key body poses to condition the motion prior for collision-free manipulation"
+ ],
+ "method.17": [
+  "an autoregressive prior, allowing us to inject the conditions exactly"
+ ],
+ "method.19": [
+  "To make manipulation physically consistent with realistic contacts",
+  "<em>deformable hand model</em>: a volumetric finite-element model",
+  "Since full FEM simulation is expensive, we train a graph network"
+ ],
+ "dataset.0": [
+  "We select 36 Artiverse object categories, and place 2,566 objects",
+  "We generate 3,950 interactions",
+  "The resulting dataset achieves 95% simulation replayability"
+ ],
+ "exp.9": [
+  "our pipeline achieves 87% success in simulation replay as compared to 30% for GPT-6 Astra, 19% for CoDA and 38% for the ground truth (GT)"
+ ],
+ "exp.12": [
+  "FullDexArt is ranked best"
+ ],
+ "exp.14": [
+  "<em>simulating the deformable hand</em> with a learned contact model increases the simulation replay success from 36% to 65%"
+ ],
+ "exp.16": [
+  "fine-tuning on our synthetic data reduces GA from $149.4$ to $124.0\\text{mm}$"
+ ],
+ "exp.17": [
+  "fine-tuning on our synthetic data improves the AUROC from $0.596$ to $0.676$"
+ ],
+ "exp.18": [
+  "The trajectory is then executed on the robot platform in real world"
+ ],
+ "concl.0": [
+  "our method achieves better success of replaying the motion in simulation"
+ ]
+}

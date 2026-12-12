@@ -1,0 +1,393 @@
+{
+ "origin": [
+  0.08294658731036327,
+  -0.030548271191814136,
+  0.05990403916009448
+ ],
+ "frame": "the asset's Y-up frame turned to Z up: (x, y, z) -> (x, -z, y)",
+ "axis": [
+  0.0,
+  -1.0,
+  0.0
+ ],
+ "joint_origin": [
+  3.822009268616977e-05,
+  0.0028158828877551875,
+  6.937343701288873e-05
+ ],
+ "joint_type": "revolute",
+ "support_half_m": 0.009186355397105217,
+ "tip": [
+  -0.006306094252061939,
+  -0.00143969467566607,
+  0.007696806792855865
+ ],
+ "hero": 781,
+ "label": "Toaster dial",
+ "note": "",
+ "defaults": {
+  "mu": 0.85,
+  "l0": 70,
+  "l1": 100,
+  "r_pad": 8,
+  "r_min": 3,
+  "d0": 20,
+  "d1": 50,
+  "S": 1.5,
+  "kappa": 1.0
+ },
+ "phys_ref": 0.006835037221511205,
+ "n_usable": 513,
+ "np": {
+  "joint_type": "revolute",
+  "axis": [
+   0.0,
+   -1.0,
+   0.0
+  ],
+  "centre": [
+   3.822009268616977e-05,
+   -0.00021754366091706473,
+   6.937343701288873e-05
+  ],
+  "half": 0.009186355397105217,
+  "E_open": 0.0,
+  "E_hold": 0.0,
+  "has_torso": false
+ },
+ "np_n_usable": 785,
+ "np_n_usable_close": 785,
+ "np_Z": 0.00245670475859671,
+ "np_seeds": [
+  491,
+  503,
+  1128,
+  788,
+  1028
+ ],
+ "orientation": {
+  "n": 1450,
+  "outward": 1.0,
+  "inward": 0.0,
+  "ambiguous": 0.0
+ },
+ "torso_source": null,
+ "episode": "toaster__turn_rotary_dial__e560e55bp3__fi_on_demand",
+ "layout": {
+  "V": {
+   "offset": 0,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "N": {
+   "offset": 17400,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "F": {
+   "offset": 34800,
+   "count": 8688,
+   "shape": [
+    2896,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "bodyV": {
+   "offset": 69552,
+   "count": 10242,
+   "shape": [
+    3414,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "bodyF": {
+   "offset": 110520,
+   "count": 12594,
+   "shape": [
+    4198,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "Q": {
+   "offset": 160896,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "nq": {
+   "offset": 178296,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "ok": {
+   "offset": 195696,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "tilt_p": {
+   "offset": 201496,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "tilt_q": {
+   "offset": 207296,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "L_mm": {
+   "offset": 213096,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "r_p": {
+   "offset": 218896,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "r_q": {
+   "offset": 224696,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "e_mat": {
+   "offset": 230496,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "edge_mm": {
+   "offset": 236296,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "G": {
+   "offset": 242096,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "F_net": {
+   "offset": 247896,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "M_perp": {
+   "offset": 253696,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "rho": {
+   "offset": 259496,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "load_q": {
+   "offset": 265296,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "cov": {
+   "offset": 271096,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "flat": {
+   "offset": 276896,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "omega": {
+   "offset": 282696,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "stored_Q": {
+   "offset": 288496,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "stored_usable": {
+   "offset": 294296,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "fP": {
+   "offset": 300096,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "fQ": {
+   "offset": 317496,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_v": {
+   "offset": 334896,
+   "count": 4350,
+   "shape": [
+    1450,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_r": {
+   "offset": 352296,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_dR": {
+   "offset": 358096,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_cov": {
+   "offset": 363896,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_flat": {
+   "offset": 369696,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_valid": {
+   "offset": 375496,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_d": {
+   "offset": 381296,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_Q": {
+   "offset": 387096,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_usable": {
+   "offset": 392896,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_Q_close": {
+   "offset": 398696,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  },
+  "np_usable_close": {
+   "offset": 404496,
+   "count": 1450,
+   "shape": [
+    1450
+   ],
+   "dtype": "f32"
+  }
+ },
+ "bytes": 410296
+}

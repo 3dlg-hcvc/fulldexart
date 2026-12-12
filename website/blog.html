@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FullDexArt: the method, step by step</title>
+<meta name="description" content="FullDexArt, step by step: the paper's text beside each step drawn live in the browser.">
+<link rel="stylesheet" href="vendor/katex.min.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6e6e%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-family=%27Arial%27 font-size=%2719%27 font-weight=%27700%27 text-anchor=%27middle%27 fill=%27white%27%3EF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/site.css?v=r1211171930">
+<link rel="stylesheet" href="css/overlay_rt.css?v=r1211171930">
+<link rel="stylesheet" href="css/paper.css?v=r1211171930">
+<script src="vendor/katex.min.js"></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body class="blog">
+<header class="bar" data-page="blog"></header>
+
+<main id="paper" class="paper">
+  <aside id="toc-panel" class="toc-panel"></aside>
+  <i class="tp-backdrop" aria-hidden="true"></i>
+  <div class="stage-col">
+    <div class="stage-card" tabindex="0" aria-label="the visualization of the card being read">
+      <div class="stage-head" aria-live="polite">
+        <span id="stage-num" class="stage-num"></span>
+        <span id="stage-title" class="stage-title"></span>
+      </div>
+      <div id="stage" class="stage-view"></div>
+      <div id="stage-progress" class="stage-progress" role="slider" aria-label="time within this card's clip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <span class="track"><i class="fill"></i><span class="ticks"></span></span></div>
+      <div class="stage-bar">
+        <span id="stage-label" class="stage-label"></span>
+        <span id="stage-hint" class="stage-hint" hidden>drag to orbit &middot; right-drag to pan &middot; wheel to zoom &middot; double-click to reset</span>
+        <span class="stage-tools">
+          <button id="follow" class="wide" title="back to the shot's own camera (also: double-click the view)" hidden>reset view</button>
+          <button id="playpause" title="pause (Space)" aria-label="pause" hidden>&#10074;&#10074;</button>
+          <button id="replay" title="play this card's clip again from its start" aria-label="replay from the start" hidden>&#8635;</button>
+        </span>
+      </div>
+      <div id="live" class="live" hidden></div>
+    </div>
+  </div>
+  <article id="text" class="text"></article>
+</main>
+<script type="module" src="js/chrome.js?v=r1211171930"></script>
+<script type="module" src="js/paper.js?v=r1211171930"></script>
+</body>
+</html>

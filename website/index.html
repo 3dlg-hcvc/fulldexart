@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FullDexArt: Full-Body Dexterous Manipulation of Articulated Objects</title>
+<meta name="description" content="FullDexArt: a pipeline for full-body dexterous manipulation of articulated objects in furnished scenes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230f6e6e%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-family=%27Arial%27 font-size=%2719%27 font-weight=%27700%27 text-anchor=%27middle%27 fill=%27white%27%3EF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/site.css?v=r1211171930">
+<link rel="stylesheet" href="css/landing.css?v=r1211171930">
+</head>
+<body class="landing" data-layout="H">
+<header class="bar" data-page="home"></header>
+
+<main>
+<section class="first">
+  <div class="head">
+    <div class="who">
+      <h1>FullDexArt</h1>
+      <p class="subtitle">Full-Body Dexterous Manipulation of Articulated Objects</p>
+      <p class="authors" id="authors"></p>
+      <p class="affil"><span><sup>1</sup>Simon Fraser University</span> <span><sup>2</sup>University of California, Irvine</span>
+        <span><sup>3</sup>University of California, Berkeley</span> <span><sup>4</sup>Canada-CIFAR AI Chair, Amii</span></p>
+    </div>
+    <div id="links" class="links"></div>
+  </div>
+  <div class="body">
+    <p id="abstract" class="abstract">Synthesizing human-object interactions with articulated objects is a challenging task due to the need to coordinate whole-body motion with dexterous manipulation of moving object parts. We present FullDexArt, a pipeline for full-body dexterous manipulation of articulated objects in furnished scenes. Our approach combines an analytical grasp search, guided by an articulation-aware affordance field and a learned wrist comfort model, with learned body pose and motion priors and a deformable hand model simulation for realistic forces and contacts during manipulation. On ParaHome, our pipeline almost triples simulation replay success, achieving 87% compared to 30% with the best baseline. Using our pipeline, we generate a synthetic dataset FullDexArt-Synth with 6.8 hours of interactions spanning 2,566 objects across 36 categories and show that it is useful as training data on downstream tasks. Finally, we demonstrate that our grasp synthesis can be adapted to real-world robot grasp planning.</p>
+  <div class="cards" aria-label="summary">
+    <a class="card" href="blog.html#c3" aria-label="1. Grasp synthesis: read in the blog"><video src="media/landing/hq/grasp.mp4" poster="media/landing/hq/grasp.jpg" muted loop playsinline preload="none"></video>
+      <span class="cap"><span class="num">1</span><b>Grasp synthesis</b><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12.2l-4.6-4.6L14 6l7 7-7 7-1.4-1.4 4.6-4.6H5z" transform="translate(0 -1)"/></svg></span></span></a>
+    <a class="card" href="blog.html#c11" aria-label="2. Body motion: read in the blog"><video src="media/landing/hq/body.mp4" poster="media/landing/hq/body.jpg" muted loop playsinline preload="none"></video>
+      <span class="cap"><span class="num">2</span><b>Body motion</b><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12.2l-4.6-4.6L14 6l7 7-7 7-1.4-1.4 4.6-4.6H5z" transform="translate(0 -1)"/></svg></span></span></a>
+    <a class="card" href="blog.html#c16" aria-label="3. Deformable hand: read in the blog"><video src="media/landing/hq/hand.mp4" poster="media/landing/hq/hand.jpg" muted loop playsinline preload="none"></video>
+      <span class="cap"><span class="num">3</span><b>Deformable hand</b><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12.2l-4.6-4.6L14 6l7 7-7 7-1.4-1.4 4.6-4.6H5z" transform="translate(0 -1)"/></svg></span></span></a>
+    <a class="card" href="blog.html#c17" aria-label="4. FullDexArt-Synth: read in the blog"><video src="media/landing/hq/data.mp4" poster="media/landing/hq/data.jpg" muted loop playsinline preload="none"></video>
+      <span class="cap"><span class="num">4</span><b>FullDexArt-Synth</b><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12.2l-4.6-4.6L14 6l7 7-7 7-1.4-1.4 4.6-4.6H5z" transform="translate(0 -1)"/></svg></span></span></a>
+    <a class="card" href="blog.html#c18" aria-label="5. Experiments: read in the blog"><video src="media/landing/hq/parahome.mp4" poster="media/landing/hq/parahome.jpg" muted loop playsinline preload="none"></video>
+      <span class="cap"><span class="num">5</span><b>Experiments</b><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12.2l-4.6-4.6L14 6l7 7-7 7-1.4-1.4 4.6-4.6H5z" transform="translate(0 -1)"/></svg></span></span></a>
+    <a class="card" href="blog.html#c24" aria-label="6. Robot demo: read in the blog"><video src="media/landing/hq/robot.mp4" poster="media/landing/hq/robot.jpg" muted loop playsinline preload="none"></video>
+      <span class="cap"><span class="num">6</span><b>Robot demo</b><span class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12.2l-4.6-4.6L14 6l7 7-7 7-1.4-1.4 4.6-4.6H5z" transform="translate(0 -1)"/></svg></span></span></a>
+  </div>
+  </div>
+</section>
+
+<section class="cite">
+  <h2>BibTeX</h2>
+  <div class="bib"><button id="copy" class="btn copy" type="button">Copy</button><pre id="bibtex" class="code"></pre></div>
+</section>
+</main>
+
+<script type="module" src="js/landing.js?v=r1211171930"></script>
+</body>
+</html>

@@ -1,0 +1,401 @@
+{
+ "origin": [
+  -0.13012070863801178,
+  -0.08149786279558578,
+  0.29120149750512403
+ ],
+ "frame": "the asset's Y-up frame turned to Z up: (x, y, z) -> (x, -z, y)",
+ "axis": [
+  0.0,
+  0.0,
+  -1.0
+ ],
+ "joint_origin": [
+  -0.23022973035764854,
+  0.021543500676645178,
+  0.08209506902781194
+ ],
+ "joint_type": "revolute",
+ "support_half_m": 0.3614609092473984,
+ "tip": [
+  0.06846670343834099,
+  -0.023027692844454828,
+  -0.20034275962949355
+ ],
+ "hero": 512,
+ "label": "Wall-cabinet door",
+ "note": "",
+ "defaults": {
+  "mu": 0.85,
+  "l0": 70,
+  "l1": 100,
+  "r_pad": 8,
+  "r_min": 3,
+  "d0": 20,
+  "d1": 50,
+  "S": 1.5,
+  "kappa": 1.0
+ },
+ "phys_ref": 0.11769360302602071,
+ "n_usable": 3809,
+ "np": {
+  "joint_type": "revolute",
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "centre": [
+   -0.23022973035764854,
+   0.021543500676645178,
+   0.0814978478944246
+  ],
+  "half": 0.3614609092473984,
+  "E_open": 0.0,
+  "E_hold": 0.0,
+  "has_torso": true,
+  "d_min": 0.6567667615436777,
+  "torso": [
+   -0.44743639084693704,
+   -0.6113593043440723,
+   -0.3074555415356215
+  ]
+ },
+ "np_n_usable": 4716,
+ "np_n_usable_close": 38408,
+ "np_Z": 0.11263972752547824,
+ "np_seeds": [
+  689,
+  5345,
+  22555,
+  30717,
+  1793
+ ],
+ "orientation": {
+  "n": 3000,
+  "outward": 1.0,
+  "inward": 0.0,
+  "ambiguous": 0.0
+ },
+ "torso_source": {
+  "source": "episode stance"
+ },
+ "episode": "wall_cabinet__furniture_open_door__afbcacc7p2__fi_on_demand",
+ "layout": {
+  "V": {
+   "offset": 0,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "N": {
+   "offset": 937728,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "F": {
+   "offset": 1875456,
+   "count": 464370,
+   "shape": [
+    154790,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "bodyV": {
+   "offset": 3732936,
+   "count": 40500,
+   "shape": [
+    13500,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "bodyF": {
+   "offset": 3894936,
+   "count": 13500,
+   "shape": [
+    4500,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "Q": {
+   "offset": 3948936,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "nq": {
+   "offset": 4886664,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "ok": {
+   "offset": 5824392,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "tilt_p": {
+   "offset": 6136968,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "tilt_q": {
+   "offset": 6449544,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "L_mm": {
+   "offset": 6762120,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "r_p": {
+   "offset": 7074696,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "r_q": {
+   "offset": 7387272,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "e_mat": {
+   "offset": 7699848,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "edge_mm": {
+   "offset": 8012424,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "G": {
+   "offset": 8325000,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "F_net": {
+   "offset": 8637576,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "M_perp": {
+   "offset": 8950152,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "rho": {
+   "offset": 9262728,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "load_q": {
+   "offset": 9575304,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "cov": {
+   "offset": 9887880,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "flat": {
+   "offset": 10200456,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "omega": {
+   "offset": 10513032,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "stored_Q": {
+   "offset": 10825608,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "stored_usable": {
+   "offset": 11138184,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "fP": {
+   "offset": 11450760,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "fQ": {
+   "offset": 12388488,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_v": {
+   "offset": 13326216,
+   "count": 234432,
+   "shape": [
+    78144,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_r": {
+   "offset": 14263944,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_dR": {
+   "offset": 14576520,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_cov": {
+   "offset": 14889096,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_flat": {
+   "offset": 15201672,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_valid": {
+   "offset": 15514248,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_d": {
+   "offset": 15826824,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_Q": {
+   "offset": 16139400,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_usable": {
+   "offset": 16451976,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_Q_close": {
+   "offset": 16764552,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  },
+  "np_usable_close": {
+   "offset": 17077128,
+   "count": 78144,
+   "shape": [
+    78144
+   ],
+   "dtype": "f32"
+  }
+ },
+ "bytes": 17389704
+}

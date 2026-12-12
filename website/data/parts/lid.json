@@ -1,0 +1,391 @@
+{
+ "origin": [
+  -0.0009042345336638391,
+  0.028511523036286235,
+  0.14242273743730038
+ ],
+ "frame": "the asset's Y-up frame turned to Z up: (x, y, z) -> (x, -z, y)",
+ "axis": [
+  -0.9999984365491388,
+  0.0017336974424033557,
+  0.0003481270692816863
+ ],
+ "joint_origin": [
+  0.0003346233674864136,
+  0.2324983715530714,
+  -0.01316362267770646
+ ],
+ "joint_type": "revolute",
+ "support_half_m": 0.18394541881024182,
+ "tip": [
+  -0.0003560400247149412,
+  -0.2128989832531495,
+  -0.013152182596523038
+ ],
+ "hero": 45170,
+ "label": "Toilet lid",
+ "note": "no handle: a flat panel on a hinge (no episode: no torso, no weight)",
+ "defaults": {
+  "mu": 0.85,
+  "l0": 70,
+  "l1": 100,
+  "r_pad": 8,
+  "r_min": 3,
+  "d0": 20,
+  "d1": 50,
+  "S": 1.5,
+  "kappa": 1.0
+ },
+ "phys_ref": 0.2232571393251419,
+ "n_usable": 2537,
+ "np": {
+  "joint_type": "revolute",
+  "axis": [
+   -0.9999984365491388,
+   0.0017336974424033557,
+   0.0003481270692816863
+  ],
+  "centre": [
+   0.0015611749061330373,
+   0.23249624508048122,
+   -0.01316404967416652
+  ],
+  "half": 0.18394541881024182,
+  "E_open": 0.0,
+  "E_hold": 0.0,
+  "has_torso": false
+ },
+ "np_n_usable": 2731,
+ "np_n_usable_close": 27454,
+ "np_Z": 0.2201032507573612,
+ "np_seeds": [
+  13100,
+  6268,
+  3495
+ ],
+ "orientation": {
+  "n": 3000,
+  "outward": 1.0,
+  "inward": 0.0,
+  "ambiguous": 0.0
+ },
+ "torso_source": null,
+ "episode": "toilet__lid__1a4830423b",
+ "layout": {
+  "V": {
+   "offset": 0,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "N": {
+   "offset": 618996,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "F": {
+   "offset": 1237992,
+   "count": 309486,
+   "shape": [
+    103162,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "bodyV": {
+   "offset": 2475936,
+   "count": 155898,
+   "shape": [
+    51966,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "bodyF": {
+   "offset": 3099528,
+   "count": 51966,
+   "shape": [
+    17322,
+    3
+   ],
+   "dtype": "u32"
+  },
+  "Q": {
+   "offset": 3307392,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "nq": {
+   "offset": 3926388,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "ok": {
+   "offset": 4545384,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "tilt_p": {
+   "offset": 4751716,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "tilt_q": {
+   "offset": 4958048,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "L_mm": {
+   "offset": 5164380,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "r_p": {
+   "offset": 5370712,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "r_q": {
+   "offset": 5577044,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "e_mat": {
+   "offset": 5783376,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "edge_mm": {
+   "offset": 5989708,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "G": {
+   "offset": 6196040,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "F_net": {
+   "offset": 6402372,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "M_perp": {
+   "offset": 6608704,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "rho": {
+   "offset": 6815036,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "load_q": {
+   "offset": 7021368,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "cov": {
+   "offset": 7227700,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "flat": {
+   "offset": 7434032,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "omega": {
+   "offset": 7640364,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "stored_Q": {
+   "offset": 7846696,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "stored_usable": {
+   "offset": 8053028,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "fP": {
+   "offset": 8259360,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "fQ": {
+   "offset": 8878356,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_v": {
+   "offset": 9497352,
+   "count": 154749,
+   "shape": [
+    51583,
+    3
+   ],
+   "dtype": "f32"
+  },
+  "np_r": {
+   "offset": 10116348,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_dR": {
+   "offset": 10322680,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_cov": {
+   "offset": 10529012,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_flat": {
+   "offset": 10735344,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_valid": {
+   "offset": 10941676,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_d": {
+   "offset": 11148008,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_Q": {
+   "offset": 11354340,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_usable": {
+   "offset": 11560672,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_Q_close": {
+   "offset": 11767004,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  },
+  "np_usable_close": {
+   "offset": 11973336,
+   "count": 51583,
+   "shape": [
+    51583
+   ],
+   "dtype": "f32"
+  }
+ },
+ "bytes": 12179668
+}
