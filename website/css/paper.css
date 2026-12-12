@@ -175,8 +175,7 @@ body:not(.reading) .text .card { opacity: 1; }
 }
 body.blog:not(.ready) #paper { visibility: hidden; animation: blog-show 0s linear .6s forwards; }
 @keyframes blog-show { to { visibility: visible; } }
-.text mark.hl { background: none; color: inherit; padding: 0; }
-body.hl-on .text mark.hl { background: linear-gradient(transparent 6%, var(--hl-bg) 6%, var(--hl-bg) 94%, transparent 94%); color: inherit; padding: 0 .06em;
+.text mark.hl { background: linear-gradient(transparent 6%, var(--hl-bg) 6%, var(--hl-bg) 94%, transparent 94%); color: inherit; padding: 0 .06em;
   border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-body.hl-on.reading .text .card:not(.on) { opacity: .72; }
+body.reading .text .card:not(.on) { opacity: .72; }
 .tp-list .katex, .text .card-title .katex, .text .fold-h .katex, .stage-title .katex { font-size: 1.04em; }
