@@ -3,10 +3,11 @@ export const SITE = {
   subtitle: 'Full-Body Dexterous Manipulation of Articulated Objects',
   links: {
     paper: '',
-    code: '',
+    code: 'https://github.com/3dlg-hcvc/fulldexart',
     data: '',
     video: '',
   },
+  group: { url: 'https://3dlg-hcvc.github.io/', name: '3DLG at Simon Fraser University' },
   assets: 'https://huggingface.co/datasets/diliash/website-visuals/resolve/main/fulldexart/',
   authors: [
     { name: 'Denys Iliash', aff: '1', url: 'https://diliash.github.io/' },
