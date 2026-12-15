@@ -5,7 +5,7 @@ export const SITE = {
     paper: 'https://arxiv.org/abs/2612.19799',
     code: 'https://github.com/3dlg-hcvc/fulldexart',
     data: '',
-    video: '',
+    video: 'https://youtu.be/kqc4YMcqE8A',
   },
   group: { url: 'https://3dlg-hcvc.github.io/', name: '3DLG at Simon Fraser University' },
   assets: 'https://huggingface.co/datasets/diliash/website-visuals/resolve/main/fulldexart/',
