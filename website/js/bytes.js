@@ -1,4 +1,4 @@
-import { asset } from './assets.js?v=r1211225207';
+import { asset } from './assets.js?v=r1212180529';
 const BYTES = new Map(); const BYTES_MAX = 8;
 async function inflate(res) {
   const buf = await res.arrayBuffer();

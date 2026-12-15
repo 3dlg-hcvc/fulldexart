@@ -23,6 +23,7 @@
 .links .btn.soon .tag { font-size: .72em; padding: 1px 5px; }
 .abstract { font-family: var(--serif); font-size: var(--afs); line-height: 1.6; color: var(--ink); margin: 0; text-align: justify; hyphens: auto; }
 .cards { min-width: 0; display: grid; gap: var(--gut); }
+.cards .steps-hint { grid-column: 1 / -1; margin: 0 0 calc(-0.5 * var(--gut)); font-style: italic; font-size: 15px; line-height: 1.3; color: var(--mute); }
 .card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); color: inherit;
   text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
 .card:hover { border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(-2px); }

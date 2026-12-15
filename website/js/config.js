@@ -2,7 +2,7 @@ export const SITE = {
   title: 'FullDexArt',
   subtitle: 'Full-Body Dexterous Manipulation of Articulated Objects',
   links: {
-    paper: '',
+    paper: 'https://arxiv.org/abs/2612.19799',
     code: 'https://github.com/3dlg-hcvc/fulldexart',
     data: '',
     video: '',
@@ -19,9 +19,10 @@ export const SITE = {
     { name: 'Manolis Savva', aff: '1', url: 'https://msavva.github.io/' },
     { name: 'Angel X. Chang', aff: '1,4', url: 'https://angelxuanchang.github.io/' },
   ],
-  bibtex: `@misc{iliash2026fulldexart,
-  title  = {FullDexArt: Full-Body Dexterous Manipulation of Articulated Objects},
-  author = {Iliash, Denys and Peng, Weikun and Wu, Qirui and He, Sicheng and Jain, Unnat and Fu, Rao and Savva, Manolis and Chang, Angel X.},
-  year   = {2026}
+  bibtex: `@article{iliash2026fulldexart,
+  title   = {FullDexArt: Full-Body Dexterous Manipulation of Articulated Objects},
+  author  = {Iliash, Denys and Peng, Weikun and Wu, Qirui and He, Sicheng and Jain, Unnat and Fu, Rao and Savva, Manolis and Chang, Angel X.},
+  journal = {arXiv preprint arXiv:2612.19799},
+  year    = {2026}
 }`,
 };
