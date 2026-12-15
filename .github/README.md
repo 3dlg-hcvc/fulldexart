@@ -13,7 +13,7 @@
 
 [Project page](https://3dlg-hcvc.github.io/fulldexart/) · [Paper](https://arxiv.org/abs/2612.19799) · [Video](https://youtu.be/kqc4YMcqE8A)
 
-[![A full-body motion walking up to an oven](https://raw.githubusercontent.com/3dlg-hcvc/fulldexart/main/website/media/landing/hq/body.jpg)](https://youtu.be/kqc4YMcqE8A)
+[![A person walks up to a chest of drawers and pulls a drawer open](https://raw.githubusercontent.com/3dlg-hcvc/fulldexart/main/.github/teaser.gif)](https://youtu.be/kqc4YMcqE8A)
 
 FullDexArt generates full-body interactions with articulated objects in furnished scenes. Given a scene, an articulated object
 and an action on one of its parts (e.g. "open oven door"), it outputs a body motion that walks to the object, reaches, grasps,
