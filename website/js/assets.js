@@ -1,4 +1,4 @@
-import { SITE } from './config.js?v=r1214211418';
+import { SITE } from './config.js?v=r1214215714';
 const HEAVY = /\.(mp4|webm|bin|gz)$/i;
 const LOCAL = ['127.0.0.1', 'localhost', '[::1]', ''].includes(location.hostname);
 const Q = new URLSearchParams(location.search).get('assets') || '';

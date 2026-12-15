@@ -25,10 +25,13 @@
 .cards { min-width: 0; display: grid; gap: var(--gut); }
 .cards .steps-hint { grid-column: 1 / -1; margin: 0 0 calc(-0.5 * var(--gut)); font-style: italic; font-size: 15px; line-height: 1.3; color: var(--mute); }
 .card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); color: inherit;
-  text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.card:hover { border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(-2px); }
+  text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { border-color: var(--accent); box-shadow: var(--shadow); transform: translateY(-2px); }
+  .card:hover .go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+}
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.card video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--stage); pointer-events: none; }
+.card video { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--stage) center / cover no-repeat; pointer-events: none; }
 .card .cap { height: var(--cap); display: flex; align-items: center; gap: 9px; padding: 0 9px 0 10px; }
 .card .num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 12.5px/22px var(--font);
   text-align: center; }
@@ -37,7 +40,6 @@
 .card .go { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); border: 1px solid var(--line);
   color: var(--ink); transition: background .15s, color .15s, border-color .15s; }
 .card .go svg { width: 15px; height: 15px; fill: currentColor; }
-.card:hover .go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .landing[data-layout="S"] { --cw: max(180px, calc((100svh - var(--bar-h) - 4 * var(--gut) - 3 * var(--cap)) / 1.6875));
   --afs: clamp(15px, calc(0.6vw + 0.9vh), 18.5px); }
 .landing[data-layout="S"] .first { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head cards" "abs cards"; }

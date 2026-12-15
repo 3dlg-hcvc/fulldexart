@@ -1,6 +1,6 @@
-import { linkButtons } from './chrome.js?v=r1214211418';
-import { SITE } from './config.js?v=r1214211418';
-import { asset } from './assets.js?v=r1214211418';
+import { linkButtons } from './chrome.js?v=r1214215714';
+import { SITE } from './config.js?v=r1214215714';
+import { asset } from './assets.js?v=r1214215714';
 const $ = (s) => document.querySelector(s);
 linkButtons($('#links'));
 $('#authors').innerHTML = SITE.authors.map((a, k) => {
@@ -41,8 +41,22 @@ $('#copy').addEventListener('click', async () => {
   }
   b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1600);
 });
-const io = new IntersectionObserver((ents) => {
-  for (const e of ents) { if (e.isIntersecting) { e.target.preload = 'auto'; e.target.play().catch(() => {}); } else e.target.pause(); }
-}, { threshold: 0.35 });
-document.querySelectorAll('.card video').forEach((v) => { const u = asset(v.getAttribute('src')); if (u !== v.getAttribute('src')) v.src = u; io.observe(v); });
+const shown = new Set(), primed = new Set();
+const want = (v) => { if (shown.has(v)) { v.preload = 'auto'; v.play().catch(() => {}); } else if (primed.has(v)) v.pause(); };
+const near = new IntersectionObserver((ents) => {
+  for (const e of ents) {
+    const v = e.target;
+    if (!e.isIntersecting || primed.has(v)) continue;
+    v.preload = 'auto';
+    v.play().catch(() => {}).finally(() => { primed.add(v); want(v); });
+  }
+}, { rootMargin: '100% 0px', threshold: 0 });
+const view = new IntersectionObserver((ents) => {
+  for (const e of ents) { if (e.isIntersecting) shown.add(e.target); else shown.delete(e.target); want(e.target); }
+}, { threshold: 0 });
+document.querySelectorAll('.card video').forEach((v) => {
+  v.style.backgroundImage = `url("${v.getAttribute('poster')}")`;
+  const u = asset(v.getAttribute('src')); if (u !== v.getAttribute('src')) v.src = u;
+  near.observe(v); view.observe(v);
+});
 window.LANDING = true;

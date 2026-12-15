@@ -1,4 +1,4 @@
-import { bytes } from './bytes.js?v=r1214211418';
+import { bytes } from './bytes.js?v=r1214215714';
 export const DEFAULTS = { mu: 0.8391, l0: 70, l1: 100, r_pad: 8, r_min: 2.5, d0: 20, d1: 50, S: 1.5, kappa: 1.0,
   w_g: 1, w_phys: 1, w_A: 1, w_omega: 1, dA: 40, lz: 0.1, F_grip: 8, sense: 1 };
 export async function loadField(base = 'data/faucet') {
