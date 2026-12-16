@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { grabPan, stopGlide } from './orbit_pan.js?v=r1214215714';
-import { DEFAULTS, loadField, computeTerms, computeNP, turbo, mapValue } from './field.js?v=r1214215714';
+import { grabPan, stopGlide } from './orbit_pan.js?v=r1216162433';
+import { DEFAULTS, loadField, computeTerms, computeNP, turbo, mapValue } from './field.js?v=r1216162433';
 const PARTS = [
   { id: 'faucet', base: 'data/faucet', label: 'Faucet lever', note: 'a slim lever turning about a tilted axis (the presentation\'s example)' },
   { id: 'oven', base: 'data/parts/oven', label: 'Oven door' },

@@ -1,6 +1,6 @@
-import { linkButtons } from './chrome.js?v=r1214215714';
-import { SITE } from './config.js?v=r1214215714';
-import { asset } from './assets.js?v=r1214215714';
+import { linkButtons } from './chrome.js?v=r1216162433';
+import { SITE } from './config.js?v=r1216162433';
+import { asset } from './assets.js?v=r1216162433';
 const $ = (s) => document.querySelector(s);
 linkButtons($('#links'));
 $('#authors').innerHTML = SITE.authors.map((a, k) => {

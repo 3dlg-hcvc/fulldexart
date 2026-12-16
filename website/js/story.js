@@ -162,7 +162,7 @@ export const STORY = [
     { title: 'User study', t: ['exp.11', 'exp.12'], s: ['video', 'ch_parahome_evaluation'] },
     { title: 'Ablations', t: ['exp.13', 'exp.14'], s: ['video', 'ch_overview'] },
     { title: 'Egocentric pose estimation', t: ['exp.15', 'exp.16:1-5'], s: ['video', 'apps_reviv'], v: 'egocentric body pose: joint error 149.4 -> 124.0 mm after fine-tuning on our data' },
-    { title: 'Hand contact estimation', t: ['exp.17:1-3', 'exp.17:4-6'], s: ['video', 'ch_applications'], v: 'hand contact: AUROC 0.596 -> 0.676 after fine-tuning on our data' },
+    { title: 'Hand contact estimation', t: ['exp.17:1-3', 'exp.17:4-6'], s: ['video', 'apps_haco'] },
     { title: 'Robot deployment', t: ['exp.18'], s: ['video', 'ch_robot_demo'] },
   ] },
   { h: 'Conclusion', cards: [
