@@ -11,7 +11,7 @@
 
 <sup>1</sup>Simon Fraser University &nbsp; <sup>2</sup>University of California, Irvine &nbsp; <sup>3</sup>University of California, Berkeley &nbsp; <sup>4</sup>Canada-CIFAR AI Chair, Amii
 
-[Project page](https://3dlg-hcvc.github.io/fulldexart/) · [Paper](https://arxiv.org/abs/2612.19799) · [Video](https://youtu.be/kqc4YMcqE8A) · [FullDexArt-Synth dataset](https://huggingface.co/datasets/3dlg-hcvc/fulldexart) · Checkpoints (coming soon)
+[Project page](https://3dlg-hcvc.github.io/fulldexart/) · [Paper](https://arxiv.org/abs/2612.19799) · [Video](https://youtu.be/kqc4YMcqE8A) · [FullDexArt-Synth dataset](https://huggingface.co/datasets/3dlg-hcvc/fulldexart-synth) · Checkpoints (coming soon)
 
 [![A person walks up to a chest of drawers and pulls a drawer open: third-person view on the left, first-person view on the right](https://raw.githubusercontent.com/3dlg-hcvc/fulldexart/main/.github/teaser.gif)](https://youtu.be/kqc4YMcqE8A)
 
@@ -85,7 +85,7 @@ The grasp templates store MANO pose parameters only; the hand meshes are rebuilt
 | Item | Link |
 |---|---|
 | Checkpoints: wrist comfort model, pose prior, motion prior, contact networks of the deformable hand; with the superquadric decompositions of the bottles of the released interactions | coming soon |
-| FullDexArt-Synth, the synthetic interaction dataset | https://huggingface.co/datasets/3dlg-hcvc/fulldexart |
+| FullDexArt-Synth, the synthetic interaction dataset | https://huggingface.co/datasets/3dlg-hcvc/fulldexart-synth |
 
 ## Usage
 
