@@ -1,0 +1,15 @@
+# Pose prior: block-autoregressive density of static body poses, trained in any block order.
+width: 256                # transformer width
+depth: 6                  # transformer layers
+heads: 8                  # attention heads
+K: 16                     # mixture components per block
+dropout: 0.1              # dropout of the transformer
+bs: 4096                  # poses per batch
+lr: 3.0e-4                # peak learning rate (AdamW, one-cycle schedule)
+wd: 0.01                  # weight decay
+steps: 20000              # optimiser steps
+val_every: 1000           # steps between validations; the checkpoint with the lowest validation NLL is kept
+noise: 0.01               # dequantisation noise on the chart coordinates (rad, m)
+mirror_p: 0.5             # share of poses mirrored left / right
+any_order_p: 1.0          # share of batches drawn in a random block order
+calibration_poses: 20000  # held-out validation poses of the percentile calibration

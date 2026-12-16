@@ -1,0 +1,62 @@
+# Locations of everything that is not part of this repository. Set each entry to a local path, or set the environment
+# variable given in brackets (it takes precedence). Paths may be relative to the repository root.
+
+# Body and hand models (download from their websites; see README.md)
+smplx_models: ""                 # [FULLDEXART_SMPLX]  folder with SMPLX_NEUTRAL.npz / SMPLX_MALE.npz / SMPLX_FEMALE.npz
+mano_models: ""                  # [FULLDEXART_MANO]   folder with MANO_RIGHT.pkl / MANO_LEFT.pkl
+mano_smplx_vertex_ids: ""        # [FULLDEXART_MANO_SMPLX_IDS]  MANO_SMPLX_vertex_ids.pkl (SMPL-X website)
+vposer: ""                       # [FULLDEXART_VPOSER]  VPoser v2.0 model folder (V02_05.yaml, snapshots/)
+mano_regions: ""                 # [FULLDEXART_MANO_REGIONS] hand region map: manotorch's assets/anchor/merged_vertex_assignment.txt (also in CPF)
+hand_model: outputs/hand_model   # [FULLDEXART_HAND_MODEL] the deformable hand model built from MANO by scripts/build_hand_model.py
+
+# Python of the deformable hand simulation, a separate environment (fulldexart/hand_simulation/requirements.txt)
+hand_python: ""                  # [FULLDEXART_HAND_PYTHON] its python interpreter
+cudss_site: ""                   # [FULLDEXART_CUDSS_SITE]  folder with nvmath-python and nvidia-cudss (the GPU solver of the
+                                 #                          contact network's training data; fulldexart/hand_simulation/requirements.txt)
+
+# Learned weights (released separately; see README.md)
+weights: ""                      # [FULLDEXART_WEIGHTS] folder with wrist_comfort/, pose_prior/, motion_prior/, deformable_hand/
+
+# Scenes and objects
+hssd: ""                         # [FULLDEXART_HSSD]       HSSD model labels: the hssd-hab repository (semantics/objects.csv)
+hssd_scenes: ""                  # [FULLDEXART_HSSD_SCENES]  HSSD scene files: the scenes/ folder of the hssd-scenes repository (<scene id>.glb)
+artiverse: ""                    # [FULLDEXART_ARTIVERSE]  Artiverse data folder (meshes_processed/)
+hssd_sstk: ""                    # [FULLDEXART_HSSD_SSTK]  HSSD scene states (<scene id>.scenestate.json)
+
+# Superquadric decomposition of object parts (external; see README.md)
+superflex: ""                    # [FULLDEXART_SUPERFLEX]  SuperFlex repository checkout (its CUDA extension built)
+superflex_checkpoint: ""         # [FULLDEXART_SUPERFLEX_CHECKPOINT]  SuperFlex checkpoint folder (config.yaml, ckpt.pt)
+
+# Data shipped with this repository
+grasp_templates: data/grasp_templates
+interaction_schemas: data/interaction_schemas
+annotations: data/annotations    # [FULLDEXART_ANNOTATIONS]  annotated keyframes the schemas cite; corrected object labels
+artiverse_split: data/artiverse/split.json
+part_mass_bands: data/part_mass
+motion_corpus_split: data/motion_corpus/splits.parquet
+
+# Released separately
+primitive_library: ""            # [FULLDEXART_PRIMITIVE_LIBRARY]  superquadric decompositions of the objects' parts (inputs/<model>/, runs/<model>/)
+
+# Evaluation
+parahome: ""                     # [FULLDEXART_PARAHOME]   ParaHome dataset
+parahome_digital_twins: ""       # [FULLDEXART_PARAHOME_TWINS]  digital twins of the evaluated ParaHome objects
+superdex_python: ""              # [FULLDEXART_SUPERDEX_PYTHON] python interpreter of a SuperDex installation
+parahome_assets: outputs/parahome_assets   # [FULLDEXART_PARAHOME_ASSETS] the evaluated objects in the Artiverse layout (built by scripts/run_parahome.py)
+
+# Motion datasets of the priors' training corpus (download from their websites; see README.md)
+amass: ""                        # [FULLDEXART_AMASS]   AMASS, SMPL-X gender-specific release: <Subset>/<subject>/<take>_stageii.npz
+circle: ""                       # [FULLDEXART_CIRCLE]  CIRCLE (movement/)
+grab: ""                         # [FULLDEXART_GRAB]    GRAB (grab/, tools/subject_meshes/)
+omomo: ""                        # [FULLDEXART_OMOMO]   OMOMO data ({train,test}_diffusion_manip_seq_joints24.p)
+seed: ""                         # [FULLDEXART_SEED]    BONES-SEED (metadata/, soma_shapes/, extracted soma_proportional/)
+soma_x: ""                       # [FULLDEXART_SOMA_X]  SOMA-X repository checkout with its assets/
+
+# Training data of the learned priors (built by the scripts; see README.md)
+motion_corpus: ""                # [FULLDEXART_MOTION_CORPUS]  unified SMPL-X motion clips with their manifest, split and QC tables
+prior_training_data: ""          # [FULLDEXART_PRIOR_DATA]  training arrays of the pose prior, motion prior and wrist comfort model
+kimodo_splits: ""                # [FULLDEXART_KIMODO_SPLITS]  Kimodo motion benchmark split lists (splits/*.txt)
+posture_data: outputs/posture_data   # [FULLDEXART_POSTURE_DATA] posture data of the key-pose selection (built by scripts/build_posture_data.py)
+
+# Outputs
+outputs: outputs                 # [FULLDEXART_OUTPUTS]

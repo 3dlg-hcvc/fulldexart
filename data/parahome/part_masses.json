@@ -1,0 +1,17 @@
+{
+ "about": "Masses (kg) of the evaluated ParaHome moving parts, estimated from each part's size and material (basis). Keys as configs/evaluation.yaml parts. Read by the evaluation and by the ParaHome asset build (fulldexart/pipeline/build_assets.py: the assets' mass.json).",
+ "parts": {
+  "drawer_part1":         {"mass_kg": 2.0,  "basis": "empty drawer of a small drawer unit, 34 x 18 x 37 cm"},
+  "drawer_part2":         {"mass_kg": 2.0,  "basis": "empty drawer of a small drawer unit, 34 x 18 x 37 cm"},
+  "gasstove_part1":       {"mass_kg": 0.05, "basis": "plastic control knob of a hob"},
+  "gasstove_part2":       {"mass_kg": 0.05, "basis": "plastic control knob of a hob"},
+  "laptop_part1":         {"mass_kg": 0.5,  "basis": "display half of a 15 inch laptop"},
+  "microwave_part1":      {"mass_kg": 1.2,  "basis": "microwave oven door with its window and latch"},
+  "refrigerator_part1":   {"mass_kg": 4.0,  "basis": "freezer door of a 1.1 m two-door fridge, 49 x 35 cm, empty door shelves"},
+  "refrigerator_part2":   {"mass_kg": 7.0,  "basis": "main door of a 1.1 m two-door fridge, 49 x 72 cm, empty door shelves"},
+  "sink_part1":           {"mass_kg": 3.3,  "basis": "base-cabinet door, 18 mm chipboard, about 45 x 66 cm (0.45 x 0.66 x 0.018 m3 x 650 kg/m3)"},
+  "sink_part2":           {"mass_kg": 3.3,  "basis": "base-cabinet door, 18 mm chipboard, about 45 x 66 cm"},
+  "trashbin_part1":       {"mass_kg": 0.2,  "basis": "lid of a small pedal bin (about 15 cm, plastic / thin steel)"},
+  "washingmachine_part1": {"mass_kg": 2.5,  "basis": "front-loader door: plastic frame + glass bowl"}
+ }
+}

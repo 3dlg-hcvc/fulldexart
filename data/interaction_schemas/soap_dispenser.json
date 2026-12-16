@@ -1,0 +1,153 @@
+[
+  {
+    "id": "soap_dispenser_pump",
+    "action": "press",
+    "name": "Press the pump with the thumb, the other hand cupped under the spout",
+    "description": "Press the pump with the thumb, the other hand cupped under the spout. One grasp on two parts: the thumb presses the pump head by the head's own joint while the dispenser stays on its support.",
+    "part_of_interest": "pump_head",
+    "annotation_schema": {
+      "hand_function": {
+        "required": true,
+        "value_labels": {
+          "holding": "Holding the dispenser"
+        },
+        "labels": [
+          "holding"
+        ]
+      }
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "plan",
+          "kind": "plan",
+          "module": "press_and_receive",
+          "label": "Plan · press, the other hand receives",
+          "carried": false,
+          "receiving_hand": "left",
+          "grasp": "pump_thumb_press"
+        },
+        {
+          "id": "target",
+          "kind": "target",
+          "category": "soap_dispenser",
+          "part": "pump_head",
+          "label": "Target part"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Pump Head joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Pump Head at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "authored",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · pump head",
+          "grasps": [
+            {
+              "grasp_template": "medium_wrap",
+              "authored": true,
+              "heuristic_labels": {
+                "hand_function": "holding"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "pump_thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "hand_function": "holding"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "pool",
+          "kind": "filter_grasps",
+          "label": "Grasp pool",
+          "fixed_labels": {
+            "hand_function": "holding"
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "press",
+          "hand": "right",
+          "unit": "percent",
+          "label": "Press the pump with the thumb, the other hand cupped under the spout",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "authored",
+          "to": "pool",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "pool",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        }
+      ]
+    }
+  }
+]

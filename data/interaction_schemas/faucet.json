@@ -1,0 +1,2008 @@
+[
+  {
+    "id": "faucet_dual_revolute_close",
+    "action": "close",
+    "name": "Close the faucet — dual-axis mixer switch",
+    "description": "Close the faucet — dual-axis mixer switch. The admissible grasps come from annotated keyframes.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "faucet",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Close the faucet — dual-axis mixer switch",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "mechanism",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "expect": "dual_revolute",
+          "label": "Two-axis flow/mixing switch"
+        },
+        {
+          "id": "joint_roles",
+          "kind": "heuristic",
+          "heuristic": "faucet_joint_roles",
+          "target": "target",
+          "label": "Resolve flow and temperature axes",
+          "mode": "classify"
+        },
+        {
+          "id": "flow_start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Initial flow lever",
+          "quantity": {
+            "kind": "exact",
+            "value": 20
+          }
+        },
+        {
+          "id": "temperature_start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Initial mixing angle",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "handle_shape",
+          "kind": "heuristic",
+          "label": "Handle shape",
+          "heuristic": "faucet_handle_shape",
+          "target": "target",
+          "mode": "classify"
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 12,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "source_observations": [
+                {
+                  "keyframe": 5,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 39,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 43,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 40,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 54,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 6,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 7,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "curled_3_finger",
+              "source_observations": [
+                {
+                  "keyframe": 8,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 10,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 11,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "lateral",
+              "source_observations": [
+                {
+                  "keyframe": 42,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            }
+          ]
+        },
+        {
+          "id": "grasps_matching",
+          "kind": "filter_grasps",
+          "label": "Match target classifications"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "articulation_seating",
+          "kind": "placement",
+          "policy": "articulation_contact",
+          "label": "Articulation-aware contact placement"
+        },
+        {
+          "id": "strategy_motion",
+          "kind": "grasp_optimization",
+          "label": "Prehensile strategy by shape",
+          "routes": {
+            "knob": "default",
+            "round_stem_lever": "region_aligned_lever",
+            "flat_paddle_lever": "region_aligned_lever",
+            "other": "default",
+            "unknown": "reject"
+          },
+          "fallback": "reject"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "flow_start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "temperature_start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from_port": "flow",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "motion"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "mechanism"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "joint_roles"
+        },
+        {
+          "from_port": "flow",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "flow_start"
+        },
+        {
+          "from_port": "temperature",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "temperature_start"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "handle_shape"
+        },
+        {
+          "from_port": "classification",
+          "to_port": "classification",
+          "from": "handle_shape",
+          "to": "grasps_matching"
+        },
+        {
+          "from": "mechanism",
+          "to": "grasps_matching",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps_matching",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "grasps_matching",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "mechanism",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "articulation_seating",
+          "to": "motion",
+          "from_port": "placement",
+          "to_port": "placement"
+        },
+        {
+          "from": "handle_shape",
+          "to": "strategy_motion",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "joint_roles",
+          "to": "strategy_motion",
+          "from_port": "flow",
+          "to_port": "joint"
+        },
+        {
+          "from": "strategy_motion",
+          "to": "motion",
+          "from_port": "grasp_optimization",
+          "to_port": "grasp_optimization"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_roles",
+          "to": "hand_rule",
+          "from_port": "flow",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "faucet_dual_revolute_adjust_temperature",
+    "action": "adjust_temperature",
+    "name": "Adjust faucet temperature — dual-axis mixer switch",
+    "description": "Adjust faucet temperature — dual-axis mixer switch. The admissible grasps come from annotated keyframes. Adjust mixing 10–30 degrees from neutral, clipped to the bound joint limits; flow starts open.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "faucet",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Adjust faucet temperature — dual-axis mixer switch",
+          "action": "articulate",
+          "semantic_action": "adjust_temperature",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "range",
+            "min": 10,
+            "max": 30,
+            "clamp": true
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "mechanism",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "expect": "dual_revolute",
+          "label": "Two-axis flow/mixing switch"
+        },
+        {
+          "id": "joint_roles",
+          "kind": "heuristic",
+          "heuristic": "faucet_joint_roles",
+          "target": "target",
+          "label": "Resolve flow and temperature axes",
+          "mode": "classify"
+        },
+        {
+          "id": "flow_start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Initial flow lever",
+          "quantity": {
+            "kind": "exact",
+            "value": 20
+          }
+        },
+        {
+          "id": "temperature_start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Initial mixing angle",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "handle_shape",
+          "kind": "heuristic",
+          "label": "Handle shape",
+          "heuristic": "faucet_handle_shape",
+          "target": "target",
+          "mode": "classify"
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 13,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "source_observations": [
+                {
+                  "keyframe": 97,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "curled_3_finger",
+              "source_observations": [
+                {
+                  "keyframe": 9,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            }
+          ]
+        },
+        {
+          "id": "grasps_matching",
+          "kind": "filter_grasps",
+          "label": "Match target classifications"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "articulation_seating",
+          "kind": "placement",
+          "policy": "articulation_contact",
+          "label": "Articulation-aware contact placement"
+        },
+        {
+          "id": "strategy_motion",
+          "kind": "grasp_optimization",
+          "label": "Prehensile strategy by shape",
+          "routes": {
+            "knob": "default",
+            "round_stem_lever": "region_aligned_lever",
+            "flat_paddle_lever": "region_aligned_lever",
+            "other": "default",
+            "unknown": "reject"
+          },
+          "fallback": "reject"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "flow_start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "temperature_start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from_port": "temperature",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "motion"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "mechanism"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "joint_roles"
+        },
+        {
+          "from_port": "flow",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "flow_start"
+        },
+        {
+          "from_port": "temperature",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "temperature_start"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "handle_shape"
+        },
+        {
+          "from_port": "classification",
+          "to_port": "classification",
+          "from": "handle_shape",
+          "to": "grasps_matching"
+        },
+        {
+          "from": "mechanism",
+          "to": "grasps_matching",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps_matching",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "grasps_matching",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "mechanism",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "articulation_seating",
+          "to": "motion",
+          "from_port": "placement",
+          "to_port": "placement"
+        },
+        {
+          "from": "handle_shape",
+          "to": "strategy_motion",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "joint_roles",
+          "to": "strategy_motion",
+          "from_port": "temperature",
+          "to_port": "joint"
+        },
+        {
+          "from": "strategy_motion",
+          "to": "motion",
+          "from_port": "grasp_optimization",
+          "to_port": "grasp_optimization"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_roles",
+          "to": "hand_rule",
+          "from_port": "temperature",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "faucet_dual_revolute_open",
+    "action": "open",
+    "name": "Open the faucet — dual-axis mixer switch",
+    "description": "Open the faucet — dual-axis mixer switch. The admissible grasps come from annotated keyframes.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "faucet",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Open the faucet — dual-axis mixer switch",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "exact",
+            "value": 20
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "mechanism",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "expect": "dual_revolute",
+          "label": "Two-axis flow/mixing switch"
+        },
+        {
+          "id": "joint_roles",
+          "kind": "heuristic",
+          "heuristic": "faucet_joint_roles",
+          "target": "target",
+          "label": "Resolve flow and temperature axes",
+          "mode": "classify"
+        },
+        {
+          "id": "flow_start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Initial flow lever",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "temperature_start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Initial mixing angle",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "handle_shape",
+          "kind": "heuristic",
+          "label": "Handle shape",
+          "heuristic": "faucet_handle_shape",
+          "target": "target",
+          "mode": "classify"
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "curled_3_finger",
+              "source_observations": [],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "lateral",
+              "source_observations": [
+                {
+                  "keyframe": 162,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 41,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 44,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 169,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "source_observations": [
+                {
+                  "keyframe": 56,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 55,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 78,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "power_tripod",
+              "source_observations": [],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 161,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "source_observations": [
+                {
+                  "keyframe": 163,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                },
+                {
+                  "keyframe": 164,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "dual_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            }
+          ]
+        },
+        {
+          "id": "grasps_matching",
+          "kind": "filter_grasps",
+          "label": "Match target classifications"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "strategy_motion",
+          "kind": "grasp_optimization",
+          "label": "Prehensile strategy by shape",
+          "routes": {
+            "knob": "default",
+            "round_stem_lever": "region_aligned_lever",
+            "flat_paddle_lever": "region_aligned_lever",
+            "other": "default",
+            "unknown": "reject"
+          },
+          "fallback": "reject"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "flow_start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "temperature_start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from_port": "flow",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "motion"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "mechanism"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "joint_roles"
+        },
+        {
+          "from_port": "flow",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "flow_start"
+        },
+        {
+          "from_port": "temperature",
+          "to_port": "joint",
+          "from": "joint_roles",
+          "to": "temperature_start"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "handle_shape"
+        },
+        {
+          "from_port": "classification",
+          "to_port": "classification",
+          "from": "handle_shape",
+          "to": "grasps_matching"
+        },
+        {
+          "from": "mechanism",
+          "to": "grasps_matching",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps_matching",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "grasps_matching",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "mechanism",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "handle_shape",
+          "to": "strategy_motion",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "joint_roles",
+          "to": "strategy_motion",
+          "from_port": "flow",
+          "to_port": "joint"
+        },
+        {
+          "from": "strategy_motion",
+          "to": "motion",
+          "from_port": "grasp_optimization",
+          "to_port": "grasp_optimization"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_roles",
+          "to": "hand_rule",
+          "from_port": "flow",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "faucet_single_axis_open",
+    "action": "open",
+    "name": "Open the faucet — single-axis switch",
+    "description": "Open a single-axis faucet switch. One revolute or continuous joint is required; handle shape selects the admissible grasps and the grasp optimization. Opening and closing keep separate starting states and targets.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "faucet",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "mech_single_revolute",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "mode": "require",
+          "expect": "single_revolute",
+          "label": "Single revolute switch"
+        },
+        {
+          "id": "mech_single_continuous",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "mode": "require",
+          "expect": "single_continuous",
+          "label": "Single continuous switch"
+        },
+        {
+          "id": "mechanism_any",
+          "kind": "applicability",
+          "label": "Single-axis mechanism (either)",
+          "operator": "any"
+        },
+        {
+          "id": "handle_shape",
+          "kind": "heuristic",
+          "heuristic": "faucet_handle_shape",
+          "target": "target",
+          "mode": "classify",
+          "label": "Classify switch handle shape"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "switch_axis",
+          "kind": "joint",
+          "label": "Switch axis · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Handle at rest (0°)",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Open the faucet — rotate switch",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "range",
+            "min": 10,
+            "max": 30,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 98,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "power_tripod",
+              "source_observations": [
+                {
+                  "keyframe": 210,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "knob",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                },
+                {
+                  "keyframe": 205,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "knob",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                },
+                {
+                  "keyframe": 206,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "knob",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                },
+                {
+                  "keyframe": 208,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "knob",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                },
+                {
+                  "keyframe": 209,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "knob",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "light_tool",
+              "source_observations": [
+                {
+                  "keyframe": 198,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "flat_paddle_lever",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "quadpod",
+              "source_observations": [
+                {
+                  "keyframe": 189,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "faucet",
+            "part": "switch",
+            "source_node": "grasps_annotations",
+            "schema_id": "faucet_single_axis_close"
+          }
+        },
+        {
+          "id": "grasps_sources",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed evidence"
+        },
+        {
+          "id": "grasps_matching",
+          "kind": "filter_grasps",
+          "label": "Match target classifications"
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "strategy_motion",
+          "kind": "grasp_optimization",
+          "label": "Prehensile strategy by shape",
+          "routes": {
+            "knob": "default",
+            "round_stem_lever": "region_aligned_lever",
+            "flat_paddle_lever": "region_aligned_lever",
+            "other": "default",
+            "unknown": "reject"
+          },
+          "fallback": "reject"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "mech_single_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "target",
+          "to": "mech_single_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "target",
+          "to": "handle_shape",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "target",
+          "to": "switch_axis",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "mech_single_revolute",
+          "to": "mechanism_any",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "mech_single_continuous",
+          "to": "mechanism_any",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "mechanism_any",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "switch_axis",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "switch_axis",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps_sources",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps_sources",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_sources",
+          "to": "grasps_matching",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "handle_shape",
+          "to": "grasps_matching",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_matching",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "handle_shape",
+          "to": "strategy_motion",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "switch_axis",
+          "to": "strategy_motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "strategy_motion",
+          "to": "motion",
+          "from_port": "grasp_optimization",
+          "to_port": "grasp_optimization"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "switch_axis",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "faucet_single_axis_close",
+    "action": "close",
+    "name": "Close the faucet — single-axis switch",
+    "description": "Close a single-axis faucet switch. One revolute or continuous joint is required; handle shape selects the admissible grasps and the grasp optimization. Opening and closing keep separate starting states and targets.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "faucet",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "mech_single_revolute",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "mode": "require",
+          "expect": "single_revolute",
+          "label": "Single revolute switch"
+        },
+        {
+          "id": "mech_single_continuous",
+          "kind": "heuristic",
+          "heuristic": "faucet_mechanism",
+          "target": "target",
+          "mode": "require",
+          "expect": "single_continuous",
+          "label": "Single continuous switch"
+        },
+        {
+          "id": "mechanism_any",
+          "kind": "applicability",
+          "label": "Single-axis mechanism (either)",
+          "operator": "any"
+        },
+        {
+          "id": "handle_shape",
+          "kind": "heuristic",
+          "heuristic": "faucet_handle_shape",
+          "target": "target",
+          "mode": "classify",
+          "label": "Classify switch handle shape"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "switch_axis",
+          "kind": "joint",
+          "label": "Switch axis · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Handle open (10–30°, clipped to the joint limit)",
+          "quantity": {
+            "kind": "range",
+            "min": 10,
+            "max": 30,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Close the faucet — rotate switch",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 99,
+                  "part": "switch",
+                  "hand": "right",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "round_stem_lever",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "power_tripod",
+              "source_observations": [
+                {
+                  "keyframe": 207,
+                  "part": "switch",
+                  "hand": "left",
+                  "heuristic_labels": {
+                    "faucet_handle_shape": "knob",
+                    "faucet_mechanism": "single_revolute"
+                  }
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "faucet",
+            "part": "switch",
+            "source_node": "grasps_annotations",
+            "schema_id": "faucet_single_axis_open"
+          }
+        },
+        {
+          "id": "grasps_sources",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed evidence"
+        },
+        {
+          "id": "grasps_matching",
+          "kind": "filter_grasps",
+          "label": "Match target classifications"
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "articulation_seating",
+          "kind": "placement",
+          "policy": "articulation_contact",
+          "label": "Articulation-aware contact placement"
+        },
+        {
+          "id": "strategy_motion",
+          "kind": "grasp_optimization",
+          "label": "Prehensile strategy by shape",
+          "routes": {
+            "knob": "default",
+            "round_stem_lever": "region_aligned_lever",
+            "flat_paddle_lever": "region_aligned_lever",
+            "other": "default",
+            "unknown": "reject"
+          },
+          "fallback": "reject"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "mech_single_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "target",
+          "to": "mech_single_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "target",
+          "to": "handle_shape",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "target",
+          "to": "switch_axis",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "mech_single_revolute",
+          "to": "mechanism_any",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "mech_single_continuous",
+          "to": "mechanism_any",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "mechanism_any",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "switch_axis",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "switch_axis",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps_sources",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps_sources",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_sources",
+          "to": "grasps_matching",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "handle_shape",
+          "to": "grasps_matching",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_matching",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "articulation_seating",
+          "to": "motion",
+          "from_port": "placement",
+          "to_port": "placement"
+        },
+        {
+          "from": "handle_shape",
+          "to": "strategy_motion",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "switch_axis",
+          "to": "strategy_motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "strategy_motion",
+          "to": "motion",
+          "from_port": "grasp_optimization",
+          "to_port": "grasp_optimization"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "switch_axis",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "faucet_move_spout",
+    "action": "move_spout",
+    "name": "Move the faucet spout",
+    "description": "Rotate an articulated faucet spout by 10–30° in either direction, clipped to the annotated joint limits. Applies only when the semantic spout part has exactly one annotated rotational joint.",
+    "part_of_interest": "spout",
+    "fallback_part": "",
+    "annotation_parts": ["spout"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Faucet spout",
+          "category": "faucet",
+          "part": "spout",
+          "fallback_part": ""
+        },
+        {
+          "id": "spout_joint",
+          "kind": "heuristic",
+          "heuristic": "faucet_spout_articulation",
+          "target": "target",
+          "mode": "require",
+          "expect": "rotational",
+          "label": "Require one articulated rotational spout joint"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Articulated spout only",
+          "operator": "all"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Spout at rest (0°)",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Rotate faucet spout",
+          "action": "articulate",
+          "semantic_action": "move_spout",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "ranges",
+            "intervals": [
+              {
+                "min": -30,
+                "max": -10
+              },
+              {
+                "min": 10,
+                "max": 30
+              }
+            ],
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated spout grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "ventral",
+              "source_observations": [
+                {
+                  "keyframe": 211,
+                  "part": "spout",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save moved-spout endpoint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "spout_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "spout_joint",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "spout_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "spout_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "spout_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  }
+]

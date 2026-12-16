@@ -1,0 +1,1473 @@
+[
+  {
+    "id": "dishwasher_open_door",
+    "action": "open",
+    "name": "Open the dishwasher door",
+    "description": "Open the dishwasher door: one hand moves the door by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the door has a revolute joint. Grasps are pooled with dishwasher_close_door.",
+    "part_of_interest": "door",
+    "fallback_part": "",
+    "annotation_parts": ["door", "handle"],
+    "missing_subpart_fallback": "door",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "dishwasher",
+          "part": "door",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Door joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Door at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Open the dishwasher door",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The door has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "dishwasher",
+            "part": "door",
+            "source_node": "grasps_annotations",
+            "schema_id": "dishwasher_close_door"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_nonprehensile",
+          "kind": "manual_grasps",
+          "label": "Non-prehensile pulls on the door",
+          "grasps": [
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "curled_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_nonprehensile",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dishwasher_close_door",
+    "action": "close",
+    "name": "Close the dishwasher door",
+    "description": "Close the dishwasher door: one hand moves the door by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the door has a revolute joint. Grasps are pooled with dishwasher_open_door.",
+    "part_of_interest": "door",
+    "fallback_part": "",
+    "annotation_parts": ["door", "handle"],
+    "missing_subpart_fallback": "door",
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "dishwasher",
+          "part": "door",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Door joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Door at 35–100 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Close the dishwasher door",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "lateral_wrench",
+              "source_observations": [
+                {
+                  "keyframe": 2,
+                  "part": "door",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 3,
+                  "part": "door",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The door has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "dishwasher",
+            "part": "door",
+            "source_node": "grasps_annotations",
+            "schema_id": "dishwasher_open_door"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_nonprehensile_close",
+          "kind": "manual_grasps",
+          "label": "Non-prehensile closing pushes",
+          "grasps": [
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_nonprehensile_close",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dishwasher_open_rack",
+    "action": "open",
+    "name": "Pull out the dishwasher rack",
+    "description": "Pull out the dishwasher rack: one hand moves the rack by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the rack has a prismatic joint. Grasps are pooled with dishwasher_close_rack. Parts in the way of it on an object (part_obstruction) start already opened.",
+    "part_of_interest": "rack",
+    "fallback_part": "rack",
+    "annotation_parts": ["rack", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "dishwasher",
+          "part": "rack",
+          "fallback_part": "rack"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Rack joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Rack at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Pull out the dishwasher rack",
+          "quantity": {
+            "kind": "range",
+            "min": 40,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The rack has a prismatic joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "dishwasher",
+            "part": "rack",
+            "source_node": "grasps_annotations",
+            "schema_id": "dishwasher_close_rack"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "in_the_way",
+          "kind": "target",
+          "relation": "obstructing",
+          "of": "target",
+          "reasons": ["sweep", "access"],
+          "category": "dishwasher",
+          "part": "",
+          "label": "Parts in the way of the rack"
+        },
+        {
+          "id": "in_the_way_joint",
+          "kind": "joint",
+          "label": "Their joint · auto",
+          "target": "in_the_way",
+          "joint": "auto"
+        },
+        {
+          "id": "in_the_way_opened",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Already opened: 35–100 % of travel, at least what clears the rack",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · racks",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "in_the_way",
+          "to": "in_the_way_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "in_the_way_joint",
+          "to": "in_the_way_opened",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "in_the_way_opened",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dishwasher_close_rack",
+    "action": "close",
+    "name": "Push in the dishwasher rack",
+    "description": "Push in the dishwasher rack: one hand moves the rack by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the rack has a prismatic joint. Grasps are pooled with dishwasher_open_rack. Parts in the way of it on an object (part_obstruction) start already opened.",
+    "part_of_interest": "rack",
+    "fallback_part": "rack",
+    "annotation_parts": ["rack", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "dishwasher",
+          "part": "rack",
+          "fallback_part": "rack"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Rack joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Rack at 40–100 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 40,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Push in the dishwasher rack",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The rack has a prismatic joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "dishwasher",
+            "part": "rack",
+            "source_node": "grasps_annotations",
+            "schema_id": "dishwasher_open_rack"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "in_the_way",
+          "kind": "target",
+          "relation": "obstructing",
+          "of": "target",
+          "reasons": ["sweep", "access"],
+          "category": "dishwasher",
+          "part": "",
+          "label": "Parts in the way of the rack"
+        },
+        {
+          "id": "in_the_way_joint",
+          "kind": "joint",
+          "label": "Their joint · auto",
+          "target": "in_the_way",
+          "joint": "auto"
+        },
+        {
+          "id": "in_the_way_opened",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Already opened: 35–100 % of travel, at least what clears the rack",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · racks",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_nonprehensile_close",
+          "kind": "manual_grasps",
+          "label": "Non-prehensile closing pushes",
+          "grasps": [
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "in_the_way",
+          "to": "in_the_way_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "in_the_way_joint",
+          "to": "in_the_way_opened",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "in_the_way_opened",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_nonprehensile_close",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dishwasher_press_button",
+    "action": "press",
+    "name": "Press the dishwasher button",
+    "description": "Press the dishwasher button: one hand moves the button by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the button has a prismatic joint. Grasps as annotated.",
+    "part_of_interest": "button",
+    "fallback_part": "",
+    "annotation_parts": ["button"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "dishwasher",
+          "part": "button",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Button joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Button at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "press",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Press the dishwasher button",
+          "quantity": {
+            "kind": "range",
+            "min": 60,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "index_press",
+              "source_observations": [
+                {
+                  "keyframe": 0,
+                  "part": "button",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 1,
+                  "part": "button",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "lateral_wrench",
+              "source_observations": [
+                {
+                  "keyframe": 4,
+                  "part": "button",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "thumb_press",
+              "source_observations": [
+                {
+                  "keyframe": 50,
+                  "part": "button",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 51,
+                  "part": "button",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            }
+          ]
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The button has a prismatic joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "dishwasher_turn_knob",
+    "action": "turn",
+    "name": "Turn the dishwasher knob",
+    "description": "Turn the dishwasher knob: one hand moves the knob by its own joint, in degrees from the joint zero, clipped to the joint limit. Applicable when the knob has a continuous or revolute joint. Grasps as annotated.",
+    "part_of_interest": "knob",
+    "fallback_part": "",
+    "annotation_parts": ["knob"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "dishwasher",
+          "part": "knob",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Knob joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Knob at 0°",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "turn",
+          "hand": "rule",
+          "unit": "deg",
+          "label": "Turn the dishwasher knob",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 53,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "lateral",
+              "source_observations": [
+                {
+                  "keyframe": 52,
+                  "part": "knob",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_continuous",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "continuous",
+          "label": "The knob has a continuous joint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The knob has a revolute joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_continuous",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  }
+]

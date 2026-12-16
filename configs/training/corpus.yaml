@@ -1,0 +1,6 @@
+# Motion corpus of the priors (scripts/build_motion_corpus.py). Locations: configs/paths.yaml (motion_corpus, the datasets
+# amass, circle, grab, omomo, parahome, seed, and smplx_models, soma_x).
+
+split:          # a drawn split (splits --draw --seed N)
+  val: 0.05     # share of each source group's converted hours in val
+  test: 0.05    # share in test

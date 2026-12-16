@@ -1,0 +1,9 @@
+# Body motion generation: the settings of the body passes (the plan pass only draws the poses that seed the key body poses).
+samples: 8                 # motions drawn from the motion prior per pass; the best one is kept
+ik:
+  idle_part_weight: 30000  # weight of the clearance between the idle arm and the moving part (0: off)
+  idle_part_margin: 0.02   # that clearance (m)
+  head_scene_weight: 0     # weight of the clearance between the head and the scene (0: off)
+  trunk_own: true          # with head_scene_weight > 0: the trunk and neck corrections answer only to that clearance, not to the hand
+key_poses:
+  twist_weight: 0.5        # weight of the spine twist beyond 20 degrees (0: off)

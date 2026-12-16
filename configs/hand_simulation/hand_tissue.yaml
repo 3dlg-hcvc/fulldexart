@@ -1,0 +1,31 @@
+# Tissue and contact settings of the deformable hand (finite elements on the hand model built by scripts/build_hand_model.py).
+# Energy density of each tissue layer: mu/2 (I_C - 3) - mu (J - 1) + mu (c2 (I_C - 3)^2 + c3 max(I_C - 3, 0)^3) + bulk term.
+fingers:                     # the fingers' tissue: skin over pulp, by depth below the skin surface
+  skin_depth: 0.0012         # thickness of the skin layer (m)
+  skin_E: 30000              # Young's modulus of the skin layer (Pa)
+  skin_nu: 0.4999            # Poisson ratio of the skin layer
+  pulp_E: 5000               # Young's modulus of the pulp (Pa)
+  pulp_nu: 0.4995            # Poisson ratio of the pulp
+  pulp_c2: 1.0               # second-order strain stiffening of the pulp (c2 above)
+  pulp_c3: 0.0               # third-order strain stiffening of the pulp (c3 above)
+  radial_k1: 18750.0         # stiffness of the tension-only septa that tether the skin to the bone (Pa)
+  radial_k2: 5.0             # exponential stiffening of the septa
+  septa_dir: bone            # the septa run toward the nearest point of the bone
+  skin_net_k1: 30000         # stiffness of the skin's tension-only collagen network (Pa)
+  skin_net_k2: 4             # exponential stiffening of that network
+  skin_prestretch: 0.0       # in-plane shrink of the skin's stress-free shape (pre-stress)
+  limit_j0: 0.3              # element compression limiter: volume ratio below which the penalty acts
+  limit_k: 200               # element compression limiter: penalty weight (in units of the shear modulus)
+palm:                        # the palm's tissue: the fingers' settings with these values
+  skin_depth: 0.0022         # thickness of the palm's skin layer (m)
+  radial_k1: 0.0             # no septa
+  pulp_E: 5000               # Young's modulus of the palm's pulp (Pa)
+  skin_net_k1: 30000         # stiffness of the skin's collagen network (Pa)
+  skin_net_k2: 4             # exponential stiffening of that network
+contact:                     # skin-object contact
+  friction: 1.0              # friction coefficient
+  friction_memory: true      # static friction keeps its anchor between solver steps
+  pressure_stabilisation: 0.0   # stabilisation weight of the nodal pressure (0: plain averaged nodal pressure)
+  max_iter: 150              # Newton iterations per solve at most
+  barrier_distance: 2.0e-5   # distance below which the contact barrier acts (m)
+  barrier_stiffness: 2.0e+8  # stiffness of the contact barrier

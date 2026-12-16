@@ -1,0 +1,17 @@
+{
+ "about": "The evaluated ParaHome interactions. Per ParaHome part: the object category and part label of the pipeline's object model and the interaction schema that opens / closes it. The pipeline input of a clip binds the schema's action to the clip's start and end states (fulldexart/evaluation/parahome/pipeline_input.py).",
+ "parts": {
+  "drawer_part1":         {"category": "chest_of_drawers", "label": "drawer", "opening": "furniture_open_drawer",     "closing": "furniture_close_drawer"},
+  "drawer_part2":         {"category": "chest_of_drawers", "label": "drawer", "opening": "furniture_open_drawer",     "closing": "furniture_close_drawer"},
+  "gasstove_part1":       {"category": "oven",             "label": "knob",   "opening": "oven_turn_knob",            "closing": "oven_turn_knob"},
+  "gasstove_part2":       {"category": "oven",             "label": "knob",   "opening": "oven_turn_knob",            "closing": "oven_turn_knob"},
+  "laptop_part1":         {"category": "laptop",           "label": "screen", "opening": "laptop_open_screen",        "closing": "laptop_close_screen"},
+  "microwave_part1":      {"category": "microwave",        "label": "door",   "opening": "microwave_open_door",       "closing": "microwave_close_door"},
+  "refrigerator_part1":   {"category": "refrigerator",     "label": "door",   "opening": "refrigerator_open_door",    "closing": "refrigerator_close_door"},
+  "refrigerator_part2":   {"category": "refrigerator",     "label": "door",   "opening": "refrigerator_open_door",    "closing": "refrigerator_close_door"},
+  "sink_part1":           {"category": "sink_cabinet",     "label": "door",   "opening": "furniture_open_door",       "closing": "furniture_close_door"},
+  "sink_part2":           {"category": "sink_cabinet",     "label": "door",   "opening": "furniture_open_door",       "closing": "furniture_close_door"},
+  "trashbin_part1":       {"category": "lidded_bin",       "label": "lid",    "opening": "lidded_bin_open_lid",       "closing": "lidded_bin_close_lid"},
+  "washingmachine_part1": {"category": "washing_machine",  "label": "door",   "opening": "washing_machine_open_door", "closing": "washing_machine_close_door"}
+ }
+}

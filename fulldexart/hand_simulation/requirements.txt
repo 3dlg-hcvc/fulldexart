@@ -1,0 +1,24 @@
+# Hand runtime: the deformable hand simulation (hand-part co-simulation) runs as its own process, in a Python 3.10 environment
+# with these packages (configs/paths.yaml entry hand_python names that environment's interpreter). The versions are the ones
+# the released results were produced with.
+--extra-index-url https://download.pytorch.org/whl/cu124
+numpy==2.2.6
+scipy==1.15.3
+torch==2.6.0
+pyyaml
+trimesh==4.11.0
+rtree==1.4.1
+embreex==4.4.0
+shapely==2.1.2
+networkx==3.4.2
+scikit-image==0.25.2
+pypardiso==0.4.7
+mkl==2026.1.0
+# signed distances of meshes (training data of the contact network, part meshes given as triangles)
+open3d==0.19.0
+# GPU solver of the training data (--solver cudss): its libraries need a newer CUDA than torch's, so it lives in its own folder
+# (configs/paths.yaml entry cudss_site):
+#   pip install --target <folder> nvmath-python==1.0.0 nvidia-cudss-cu12==0.8.0.10 nvidia-cublas-cu12==12.9.2.10
+# hand model build (scripts/build_hand_model.py)
+tetgen==0.8.4
+meshio==5.3.5

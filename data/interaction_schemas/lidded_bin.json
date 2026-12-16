@@ -1,0 +1,767 @@
+[
+  {
+    "id": "lidded_bin_remove_lid",
+    "action": "remove",
+    "name": "Lift off the lidded bin lid",
+    "description": "Lift off the lidded bin lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a prismatic free joint. Grasps are pooled with lidded_bin_replace_lid.",
+    "part_of_interest": "lid",
+    "fallback_part": "",
+    "annotation_parts": ["lid", "lid_handle", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "lidded_bin",
+          "part": "lid",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "remove",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Lift off the lidded bin lid",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_prismatic_free",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic_free",
+          "label": "The lid has a prismatic free joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "lidded_bin",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "lidded_bin_replace_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid",
+          "grasps": [
+            {
+              "grasp_template": "small_diameter",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adducted_thumb",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "light_tool",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "lid_handle_class",
+          "kind": "heuristic",
+          "heuristic": "lid_handle",
+          "target": "target",
+          "mode": "classify",
+          "label": "Lid handle"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Lid-handle grasps: the kettle / blender lid-handle rule - knob = lateral_pinch + tripod, loop / bail / tab = lateral pinch",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "knob"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "knob"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "loop_bail_tab"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic_free",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic_free",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "target",
+          "to": "lid_handle_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "lid_handle_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "lidded_bin_open_lid",
+    "action": "open",
+    "name": "Open the lidded bin lid",
+    "description": "Open the lidded bin lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a revolute joint. Grasps are pooled with lidded_bin_close_lid.",
+    "part_of_interest": "lid",
+    "fallback_part": "",
+    "annotation_parts": ["lid", "lid_handle", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "lidded_bin",
+          "part": "lid",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Open the lidded bin lid",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The lid has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "lidded_bin",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "lidded_bin_close_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid",
+          "grasps": [
+            {
+              "grasp_template": "small_diameter",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adducted_thumb",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "light_tool",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "lidded_bin_close_lid",
+    "action": "close",
+    "name": "Close the lidded bin lid",
+    "description": "Close the lidded bin lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a revolute joint. Grasps are pooled with lidded_bin_open_lid.",
+    "part_of_interest": "lid",
+    "fallback_part": "",
+    "annotation_parts": ["lid", "lid_handle", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "lidded_bin",
+          "part": "lid",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 35–100 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Close the lidded bin lid",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The lid has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "lidded_bin",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "lidded_bin_open_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid",
+          "grasps": [
+            {
+              "grasp_template": "small_diameter",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adducted_thumb",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "light_tool",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,388 @@
+[
+  {
+    "id": "bottle_open",
+    "action": "open",
+    "name": "Open bottle — hold and remove cap / cork",
+    "description": "Open a bottle with both hands: one hand picks the bottle up and holds it, the other removes the cap or cork by its own joint (unscrews a screw cap, pulls a cork or a pull-off cap) and lifts it clear. Grasps as annotated, plus an assigned hold.",
+    "part_of_interest": "body",
+    "annotation_parts": ["body", "lid", "cap", "cork"],
+    "annotation_schema": {
+      "hand_function": {
+        "required": true,
+        "value_labels": {
+          "holding": "Holding the bottle",
+          "removing_cap_cork": "Removing the cap / cork"
+        },
+        "value_metadata": {
+          "holding": {
+            "hand_role": "non_dominant",
+            "part": "body"
+          },
+          "removing_cap_cork": {
+            "hand_role": "dominant",
+            "part": "cap",
+            "parts": ["cap", "cork", "lid"]
+          }
+        },
+        "labels": ["holding", "removing_cap_cork"]
+      },
+      "cap_articulation": {
+        "required": true,
+        "when": {
+          "hand_function": "removing_cap_cork"
+        },
+        "labels": ["prismatic", "screw"]
+      }
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "plan",
+          "kind": "plan",
+          "module": "bimanual_open",
+          "label": "Plan · hold with one hand, open with the other",
+          "holding_hand": "left",
+          "closure_hand": "right"
+        },
+        {
+          "id": "body",
+          "kind": "target",
+          "label": "Bottle body",
+          "category": "bottle",
+          "part": "body"
+        },
+        {
+          "id": "cap",
+          "kind": "target",
+          "label": "Cap / cork",
+          "category": "bottle",
+          "part": "lid"
+        },
+        {
+          "id": "cap_joint",
+          "kind": "joint",
+          "label": "Closure joint",
+          "target": "cap",
+          "joint": "auto"
+        },
+        {
+          "id": "cap_motion",
+          "kind": "heuristic",
+          "label": "Cap articulation: pull or screw",
+          "target": "cap",
+          "heuristic": "cap_articulation",
+          "mode": "classify"
+        },
+        {
+          "id": "non_dominant_annotations",
+          "kind": "annotated_grasps",
+          "label": "Non Dominant keyframes",
+          "grasps": [
+            {
+              "grasp_template": "large_diameter",
+              "source_observations": [],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            },
+            {
+              "grasp_template": "medium_wrap",
+              "source_observations": [
+                {
+                  "keyframe": 199,
+                  "part": "body",
+                  "hand": "left",
+                  "hand_role": "non_dominant",
+                  "heuristic_labels": {
+                    "hand_function": "holding"
+                  }
+                },
+                {
+                  "keyframe": 203,
+                  "part": "body",
+                  "hand": "right",
+                  "hand_role": "non_dominant",
+                  "heuristic_labels": {
+                    "hand_function": "holding"
+                  }
+                },
+                {
+                  "keyframe": 178,
+                  "part": "body",
+                  "hand": "left",
+                  "hand_role": "non_dominant",
+                  "heuristic_labels": {
+                    "hand_function": "holding"
+                  }
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            }
+          ]
+        },
+        {
+          "id": "non_dominant_pool",
+          "kind": "filter_grasps",
+          "label": "Non Dominant grasp pool",
+          "fixed_labels": {
+            "hand_function": "holding"
+          }
+        },
+        {
+          "id": "dominant_annotations",
+          "kind": "annotated_grasps",
+          "label": "Dominant keyframes",
+          "grasps": [
+            {
+              "grasp_template": "power_tripod",
+              "source_observations": [
+                {
+                  "keyframe": 200,
+                  "part": "cap",
+                  "hand": "right",
+                  "hand_role": "dominant",
+                  "heuristic_labels": {
+                    "cap_articulation": "screw",
+                    "hand_function": "removing_cap_cork"
+                  }
+                },
+                {
+                  "keyframe": 204,
+                  "part": "cap",
+                  "hand": "left",
+                  "hand_role": "dominant",
+                  "heuristic_labels": {
+                    "cap_articulation": "screw",
+                    "hand_function": "removing_cap_cork"
+                  }
+                },
+                {
+                  "keyframe": 179,
+                  "part": "cap",
+                  "hand": "right",
+                  "hand_role": "dominant",
+                  "heuristic_labels": {
+                    "cap_articulation": "screw",
+                    "hand_function": "removing_cap_cork"
+                  }
+                }
+              ],
+              "annotation_only": true,
+              "observation_policy": "explicit"
+            }
+          ]
+        },
+        {
+          "id": "dominant_pool",
+          "kind": "filter_grasps",
+          "label": "Dominant grasp pool",
+          "fixed_labels": {
+            "hand_function": "removing_cap_cork"
+          }
+        },
+        {
+          "id": "pick_bottle",
+          "kind": "action",
+          "label": "Pick up bottle and retain grasp",
+          "action": "pick_up",
+          "hand": "non_dominant",
+          "destination": "bottle_hold",
+          "semantic_action": "open",
+          "optimization": {
+            "strategy": "initial_pose_then_carry",
+            "destination_jitter_m": [0.02, 0.02, 0.02]
+          }
+        },
+        {
+          "id": "closed",
+          "kind": "state",
+          "label": "Start with closure seated",
+          "mode": "initial",
+          "unit": "percent",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "remove_cap",
+          "kind": "action",
+          "label": "Unscrew / pull closure while holding bottle",
+          "action": "articulate",
+          "hand": "dominant",
+          "unit": "percent",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          },
+          "semantic_action": "open"
+        },
+        {
+          "id": "lift_cap",
+          "kind": "action",
+          "label": "Lift removed cap clear; keep bottle held",
+          "action": "pick_up",
+          "hand": "dominant",
+          "destination": "cap_clear",
+          "semantic_action": "open"
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Open bottle; both grasps retained"
+        },
+        {
+          "id": "holding_sq",
+          "kind": "grasp_optimization",
+          "label": "Whole-part superquadric seed for grasp optimization",
+          "policy": "part_sq",
+          "non_target_clearance_mm": 3.0
+        },
+        {
+          "id": "holding_authored",
+          "kind": "manual_grasps",
+          "label": "Assigned holds",
+          "grasps": [
+            {
+              "grasp_template": "large_diameter",
+              "authored": true,
+              "heuristic_labels": {
+                "hand_function": "holding"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "holding_sources",
+          "kind": "merge_grasps",
+          "label": "Holding grasps (annotated + authored)"
+        }
+      ],
+      "edges": [
+        {
+          "from": "cap",
+          "to": "cap_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "cap",
+          "to": "cap_motion",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "dominant_annotations",
+          "to": "dominant_pool",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "cap_motion",
+          "to": "dominant_pool",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "body",
+          "to": "pick_bottle",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "non_dominant_pool",
+          "to": "pick_bottle",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "cap_joint",
+          "to": "closed",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "cap_joint",
+          "to": "remove_cap",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "dominant_pool",
+          "to": "remove_cap",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "closed",
+          "to": "remove_cap",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "pick_bottle",
+          "to": "remove_cap",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "cap",
+          "to": "lift_cap",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "dominant_pool",
+          "to": "lift_cap",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "remove_cap",
+          "to": "lift_cap",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "lift_cap",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "body",
+          "to": "holding_sq",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "holding_sq",
+          "to": "pick_bottle",
+          "from_port": "grasp_optimization",
+          "to_port": "grasp_optimization"
+        },
+        {
+          "from": "non_dominant_annotations",
+          "to": "holding_sources",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "holding_authored",
+          "to": "holding_sources",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "holding_sources",
+          "to": "non_dominant_pool",
+          "from_port": "grasps",
+          "to_port": "pool"
+        }
+      ]
+    }
+  }
+]

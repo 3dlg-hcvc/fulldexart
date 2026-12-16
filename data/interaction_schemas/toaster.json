@@ -1,0 +1,198 @@
+[
+  {
+    "id": "toaster_turn_rotary_dial",
+    "action": "turn",
+    "name": "Turn the toaster rotary dial",
+    "description": "Turn the toaster rotary dial: one hand moves the rotary dial by its own joint, in degrees from the joint zero, clipped to the joint limit. Applicable when the rotary dial has a continuous or revolute joint. Grasps as annotated.",
+    "part_of_interest": "rotary_dial",
+    "fallback_part": "",
+    "annotation_parts": ["rotary_dial"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "toaster",
+          "part": "rotary_dial",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Rotary Dial joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Rotary Dial at 0°",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "turn",
+          "hand": "rule",
+          "unit": "deg",
+          "label": "Turn the toaster rotary dial",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "lateral_wrench",
+              "source_observations": [
+                {
+                  "keyframe": 126,
+                  "part": "rotary_dial",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_continuous",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "continuous",
+          "label": "The rotary dial has a continuous joint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The rotary dial has a revolute joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_continuous",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  }
+]

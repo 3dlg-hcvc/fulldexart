@@ -1,0 +1,15 @@
+# Custom interaction plans (fulldexart/pipeline/plans); a schema's plan node names one.
+pick_and_actuate:                 # spray bottle, aerosol can: pick the object up, actuate the part with the holding hand, put it down
+  carry_room_pitch_m:             # grid pitch of the room the carry path is kept clear on, per object category (m)
+    spray_bottle: 0.005           # a sprayer near the counter's edge needs the fine grid
+    aerosol_can: 0.02             # the room grid's own pitch
+  release_room:                   # the release terms of body motion generation per object category (a category not listed: off)
+    spray_bottle:                 # the hand withdraws over the support it put the sprayer on
+      ik_release_room: 100        # weight of the room's signed distance on the withdrawing hand
+      ik_release_room_margin: 0.02          # its clearance (m)
+      ik_release_support: 100     # weight of the support's height field (the hand stays above the support's top)
+      ik_release_support_margin: 0.02       # the hand's clearance above that top (m)
+      ik_release_support_margin_h: 0.015    # the support's footprint dilated by this (m)
+  carry_seed: null                # seed of the carry's draw; null: from the episode and the grasp candidate id
+press_and_receive: {}   # soap dispenser: press the pump with one hand, the other hand cupped under the spout
+bimanual_open: {}       # bottle: one hand holds the bottle, the other unscrews or pulls the closure and moves it aside

@@ -1,0 +1,18 @@
+# Motion prior decoder: the any-order bridge model of body motion windows given prescribed key frames and end-effector targets.
+width: 512                # transformer width
+depth: 8                  # transformer layers over the window's frame and observation tokens
+dec_depth: 4              # layers of the per-frame block decoder
+heads: 8                  # attention heads
+K: 8                      # mixture components per frame block
+N: 96                     # frames of a window after its first (windows of up to N+1 frames)
+dropout: 0.1              # dropout of the transformer
+bs: 32                    # windows per batch and GPU
+gpus: 4                   # data-parallel GPUs (one process each)
+lr: 3.0e-4                # peak learning rate (AdamW, one-cycle schedule)
+wd: 0.01                  # weight decay
+steps: 40000              # optimiser steps
+val_every: 2000           # steps between validations; the checkpoint with the best validation score is kept
+val_n: 1024               # windows per validation set
+noise: 0.002              # dequantisation noise on the frame tokens
+mirror_p: 0.5             # share of windows mirrored left / right
+task_p: [0.4, 0.3, 0.2, 0.1]         # tasks: in-between, open end, forward, random frames

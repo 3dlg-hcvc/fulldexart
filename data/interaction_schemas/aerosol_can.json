@@ -1,0 +1,145 @@
+[
+  {
+    "id": "aerosol_can_use",
+    "action": "press",
+    "name": "Pick the can up, press the nozzle, put it down",
+    "description": "Pick the can up, press the nozzle, put it down. One grasp on two parts: the hand holds the can and presses the head by the head's own joint; the can is carried.",
+    "part_of_interest": "head",
+    "fallback_part": "container",
+    "annotation_schema": {
+      "hand_function": {
+        "required": true,
+        "value_labels": {
+          "holding": "Holding the can"
+        },
+        "labels": [
+          "holding"
+        ]
+      }
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "plan",
+          "kind": "plan",
+          "module": "pick_and_actuate",
+          "label": "Plan · pick up, actuate, put down",
+          "carried": true,
+          "grasp": "aerosol_index_press"
+        },
+        {
+          "id": "target",
+          "kind": "target",
+          "category": "aerosol_can",
+          "part": "head",
+          "label": "Target part"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Head joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Head at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "authored",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · can and head",
+          "grasps": [
+            {
+              "grasp_template": "aerosol_index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "hand_function": "holding"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "pool",
+          "kind": "filter_grasps",
+          "label": "Grasp pool",
+          "fixed_labels": {
+            "hand_function": "holding"
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "press",
+          "hand": "right",
+          "unit": "percent",
+          "label": "Pick the can up, press the nozzle, put it down",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "authored",
+          "to": "pool",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "pool",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        }
+      ]
+    }
+  }
+]

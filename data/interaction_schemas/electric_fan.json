@@ -1,0 +1,2081 @@
+[
+  {
+    "id": "electric_fan_adjust_pole",
+    "action": "adjust",
+    "name": "Adjust the fan pole",
+    "description": "Adjust the fan pole: one hand moves the pole by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the pole has a revolute or prismatic joint. Grasps as annotated.",
+    "part_of_interest": "pole",
+    "fallback_part": "",
+    "annotation_parts": ["pole"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "electric_fan",
+          "part": "pole",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Pole joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Pole at 0–40 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 0,
+            "max": 40,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "adjust",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Adjust the fan pole",
+          "quantity": {
+            "kind": "range",
+            "min": 60,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The pole has a revolute joint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The pole has a prismatic joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · pole",
+          "grasps": [
+            {
+              "grasp_template": "lateral_wrench",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "electric_fan_turn_knob",
+    "action": "turn",
+    "name": "Turn the electric fan knob",
+    "description": "Turn the electric fan knob: one hand moves the knob by its own joint, in degrees from the joint zero, clipped to the joint limit. Applicable when the knob has a continuous or revolute joint. Grasps as annotated.",
+    "part_of_interest": "knob",
+    "fallback_part": "",
+    "annotation_parts": ["knob"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "electric_fan",
+          "part": "knob",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Knob joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Knob at 0°",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "turn",
+          "hand": "rule",
+          "unit": "deg",
+          "label": "Turn the electric fan knob",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_continuous",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "continuous",
+          "label": "The knob has a continuous joint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The knob has a revolute joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "knob_shape_class",
+          "kind": "heuristic",
+          "heuristic": "knob_shape",
+          "target": "target",
+          "mode": "classify",
+          "label": "Knob shape"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by knob shape",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "ribbed_knurled"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "ribbed_knurled"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lobed_polygonal"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lobed_polygonal"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round_with_pointer"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round_with_pointer"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round_with_grip_ridge"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "bar_two_ears"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_wrench",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "bar_two_ears"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "cross_multi_arm"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "quadpod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_continuous",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "knob_shape_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "knob_shape_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "electric_fan_switch_on_rocker_switch",
+    "action": "switch_on",
+    "name": "Switch on the electric fan rocker switch",
+    "description": "Switch on the electric fan rocker switch: one hand moves the rocker switch by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the rocker switch has a revolute or prismatic joint. Grasps are pooled with electric_fan_switch_off_rocker_switch.",
+    "part_of_interest": "rocker_switch",
+    "fallback_part": "",
+    "annotation_parts": ["rocker_switch"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "electric_fan",
+          "part": "rocker_switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Rocker Switch joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Rocker Switch at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "switch_on",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Switch on the electric fan rocker switch",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The rocker switch has a revolute joint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The rocker switch has a prismatic joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "electric_fan",
+            "part": "rocker_switch",
+            "source_node": "grasps_annotations",
+            "schema_id": "electric_fan_switch_off_rocker_switch"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "switch_kind_class",
+          "kind": "heuristic",
+          "heuristic": "switch_kind",
+          "target": "target",
+          "mode": "classify",
+          "label": "Switch kind"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by switch kind",
+          "grasps": [
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "quadpod",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "switch_kind_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "switch_kind_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "electric_fan_switch_off_rocker_switch",
+    "action": "switch_off",
+    "name": "Switch off the electric fan rocker switch",
+    "description": "Switch off the electric fan rocker switch: one hand moves the rocker switch by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the rocker switch has a revolute or prismatic joint. Grasps are pooled with electric_fan_switch_on_rocker_switch.",
+    "part_of_interest": "rocker_switch",
+    "fallback_part": "",
+    "annotation_parts": ["rocker_switch"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "electric_fan",
+          "part": "rocker_switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Rocker Switch joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Rocker Switch at 100 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "switch_off",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Switch off the electric fan rocker switch",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The rocker switch has a revolute joint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The rocker switch has a prismatic joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "electric_fan",
+            "part": "rocker_switch",
+            "source_node": "grasps_annotations",
+            "schema_id": "electric_fan_switch_on_rocker_switch"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "switch_kind_class",
+          "kind": "heuristic",
+          "heuristic": "switch_kind",
+          "target": "target",
+          "mode": "classify",
+          "label": "Switch kind"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by switch kind",
+          "grasps": [
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "quadpod",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "switch_kind_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "switch_kind_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "electric_fan_switch_on_switch",
+    "action": "switch_on",
+    "name": "Switch on the electric fan switch",
+    "description": "Switch on the electric fan switch: one hand moves the switch by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the switch has a revolute or prismatic joint. Grasps are pooled with electric_fan_switch_off_switch.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "annotation_parts": ["switch"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "electric_fan",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Switch joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Switch at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "switch_on",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Switch on the electric fan switch",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The switch has a revolute joint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The switch has a prismatic joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "electric_fan",
+            "part": "switch",
+            "source_node": "grasps_annotations",
+            "schema_id": "electric_fan_switch_off_switch"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "switch_kind_class",
+          "kind": "heuristic",
+          "heuristic": "switch_kind",
+          "target": "target",
+          "mode": "classify",
+          "label": "Switch kind"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by switch kind",
+          "grasps": [
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "quadpod",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "switch_kind_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "switch_kind_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "electric_fan_switch_off_switch",
+    "action": "switch_off",
+    "name": "Switch off the electric fan switch",
+    "description": "Switch off the electric fan switch: one hand moves the switch by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the switch has a revolute or prismatic joint. Grasps are pooled with electric_fan_switch_on_switch.",
+    "part_of_interest": "switch",
+    "fallback_part": "",
+    "annotation_parts": ["switch"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "electric_fan",
+          "part": "switch",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Switch joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Switch at 100 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "switch_off",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Switch off the electric fan switch",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The switch has a revolute joint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The switch has a prismatic joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "electric_fan",
+            "part": "switch",
+            "source_node": "grasps_annotations",
+            "schema_id": "electric_fan_switch_on_switch"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "switch_kind_class",
+          "kind": "heuristic",
+          "heuristic": "switch_kind",
+          "target": "target",
+          "mode": "classify",
+          "label": "Switch kind"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by switch kind",
+          "grasps": [
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "rocker"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "thumb_press",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "push_button"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "quadpod",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "toggle_lever"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "switch_kind": "pull_rod_chain"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "switch_kind_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "switch_kind_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  }
+]

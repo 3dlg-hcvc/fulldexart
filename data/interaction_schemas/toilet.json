@@ -1,0 +1,1282 @@
+[
+  {
+    "id": "toilet_open_lid",
+    "action": "open",
+    "name": "Open the toilet lid",
+    "description": "Open the toilet lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a revolute joint. Grasps are pooled with toilet_close_lid. Parts in the way of it on an object (part_obstruction) start already opened.",
+    "part_of_interest": "lid",
+    "fallback_part": "lid",
+    "annotation_parts": ["lid", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "toilet",
+          "part": "lid",
+          "fallback_part": "lid"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Open the toilet lid",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The lid has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "toilet",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "toilet_close_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "in_the_way",
+          "kind": "target",
+          "relation": "obstructing",
+          "of": "target",
+          "reasons": ["sweep", "access"],
+          "category": "toilet",
+          "part": "",
+          "label": "Parts in the way of the lid"
+        },
+        {
+          "id": "in_the_way_joint",
+          "kind": "joint",
+          "label": "Their joint · auto",
+          "target": "in_the_way",
+          "joint": "auto"
+        },
+        {
+          "id": "in_the_way_opened",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Already opened: 35–100 % of travel, at least what clears the lid",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid/seat",
+          "grasps": [
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "in_the_way",
+          "to": "in_the_way_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "in_the_way_joint",
+          "to": "in_the_way_opened",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "in_the_way_opened",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "toilet_close_lid",
+    "action": "close",
+    "name": "Close the toilet lid",
+    "description": "Close the toilet lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a revolute joint. Grasps are pooled with toilet_open_lid. Parts in the way of it on an object (part_obstruction) start already opened.",
+    "part_of_interest": "lid",
+    "fallback_part": "lid",
+    "annotation_parts": ["lid", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "toilet",
+          "part": "lid",
+          "fallback_part": "lid"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 35–100 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Close the toilet lid",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The lid has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "toilet",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "toilet_open_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "in_the_way",
+          "kind": "target",
+          "relation": "obstructing",
+          "of": "target",
+          "reasons": ["sweep", "access"],
+          "category": "toilet",
+          "part": "",
+          "label": "Parts in the way of the lid"
+        },
+        {
+          "id": "in_the_way_joint",
+          "kind": "joint",
+          "label": "Their joint · auto",
+          "target": "in_the_way",
+          "joint": "auto"
+        },
+        {
+          "id": "in_the_way_opened",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Already opened: 35–100 % of travel, at least what clears the lid",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid/seat",
+          "grasps": [
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "in_the_way",
+          "to": "in_the_way_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "in_the_way_joint",
+          "to": "in_the_way_opened",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "in_the_way_opened",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "toilet_open_seat",
+    "action": "open",
+    "name": "Raise the toilet seat",
+    "description": "Raise the toilet seat: one hand moves the seat by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the seat has a revolute joint. Grasps are pooled with toilet_close_seat. Parts in the way of it on an object (part_obstruction) start already opened.",
+    "part_of_interest": "seat",
+    "fallback_part": "seat",
+    "annotation_parts": ["seat", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "toilet",
+          "part": "seat",
+          "fallback_part": "seat"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Seat joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Seat at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Raise the toilet seat",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The seat has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "toilet",
+            "part": "seat",
+            "source_node": "grasps_annotations",
+            "schema_id": "toilet_close_seat"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "in_the_way",
+          "kind": "target",
+          "relation": "obstructing",
+          "of": "target",
+          "reasons": ["sweep", "access"],
+          "category": "toilet",
+          "part": "",
+          "label": "Parts in the way of the seat"
+        },
+        {
+          "id": "in_the_way_joint",
+          "kind": "joint",
+          "label": "Their joint · auto",
+          "target": "in_the_way",
+          "joint": "auto"
+        },
+        {
+          "id": "in_the_way_opened",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Already opened: 35–100 % of travel, at least what clears the seat",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid/seat",
+          "grasps": [
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "in_the_way",
+          "to": "in_the_way_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "in_the_way_joint",
+          "to": "in_the_way_opened",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "in_the_way_opened",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "toilet_close_seat",
+    "action": "close",
+    "name": "Lower the toilet seat",
+    "description": "Lower the toilet seat: one hand moves the seat by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the seat has a revolute joint. Grasps are pooled with toilet_open_seat. Parts in the way of it on an object (part_obstruction) start already opened.",
+    "part_of_interest": "seat",
+    "fallback_part": "seat",
+    "annotation_parts": ["seat", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "toilet",
+          "part": "seat",
+          "fallback_part": "seat"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Seat joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Seat at 35–100 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Lower the toilet seat",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The seat has a revolute joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "toilet",
+            "part": "seat",
+            "source_node": "grasps_annotations",
+            "schema_id": "toilet_open_seat"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "in_the_way",
+          "kind": "target",
+          "relation": "obstructing",
+          "of": "target",
+          "reasons": ["sweep", "access"],
+          "category": "toilet",
+          "part": "",
+          "label": "Parts in the way of the seat"
+        },
+        {
+          "id": "in_the_way_joint",
+          "kind": "joint",
+          "label": "Their joint · auto",
+          "target": "in_the_way",
+          "joint": "auto"
+        },
+        {
+          "id": "in_the_way_opened",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Already opened: 35–100 % of travel, at least what clears the seat",
+          "quantity": {
+            "kind": "range",
+            "min": 35,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · lid/seat",
+          "grasps": [
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "in_the_way",
+          "to": "in_the_way_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "in_the_way_joint",
+          "to": "in_the_way_opened",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "in_the_way_opened",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "toilet_flush_handle",
+    "action": "press",
+    "name": "Flush with the handle",
+    "description": "Flush with the handle: one hand moves the handle by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the handle has a revolute joint. Grasps as annotated.",
+    "part_of_interest": "handle",
+    "fallback_part": "",
+    "annotation_parts": ["handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "toilet",
+          "part": "handle",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Handle joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Handle at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "press",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Flush with the handle",
+          "quantity": {
+            "kind": "range",
+            "min": 60,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The handle has a revolute joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · flush handle",
+          "grasps": [
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,10 @@
+# Pipeline runs: one episode end to end, the simulation validation of its runs and the prediction export.
+validation:
+  mode: own_simulation        # own_simulation: a run passes on its own deformable hand simulation; regenerate: also the replay check, the release re-run and the alternative grasps
+  attempts: 6                 # simulated candidates tried before the best attempt is kept (own_simulation)
+runner:
+  hand_threads: 4             # threads of the deformable hand simulation (its results depend on the count)
+  retry_canonical_frame: false  # the scene stages' retry (no stance atlas or ranking after a placement seeded from the recorded hand frame) places from the template's canonical frame
+  validated_grasps: true      # grasp selection reads each hand round's validated set: the grasp validation rules applied to the placement scoring's verdicts (false: the placement scoring's verdicts)
+export:
+  threads: 2                  # CPU threads of the prediction export: body and hand models, exact wrist solve (its results depend on the count)

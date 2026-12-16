@@ -1,0 +1,8 @@
+outputs/
+__pycache__/
+*.pyc
+*.egg-info/
+.ruff_cache/
+# frames of Ego-Exo4D, which its license does not allow to share
+data/keyframes/images/01[5-9]?.jpg
+data/keyframes/images/0200.jpg

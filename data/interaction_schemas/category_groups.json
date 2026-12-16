@@ -1,0 +1,16 @@
+{
+  "groups": {
+    "furniture": {
+      "rule": "every Artiverse category whose super category ends in _furniture, plus categories that exist only as part templates and whose main-category peers are all members",
+      "members": ["armoire", "bar_stool", "base_cabinet", "bookcase", "chest_of_drawers", "coffee_table", "desk", "display_cabinet", "dressing_table", "folding_chair", "locker", "monitor_arm", "nightstand", "recliner_chair", "safe", "shopping_cart", "sideboard", "sink_cabinet", "storage_bench", "storage_chest", "swivel_chair", "telescoping_ladder", "tool_cabinet", "towel_ring", "tv_stand", "wall_cabinet", "wheelchair", "wheeled_cabinet"]
+    }
+  },
+  "components": {
+    "faucet": {
+      "rule": "the faucet, plus every category whose part template mounts one (has a faucet_base part); their switch and spout parts take the faucet schemas, their other parts keep their own",
+      "mount": "faucet_base",
+      "parts": ["switch", "spout"],
+      "members": ["faucet", "sink_cabinet"]
+    }
+  }
+}

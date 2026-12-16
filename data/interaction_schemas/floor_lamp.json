@@ -1,0 +1,867 @@
+[
+  {
+    "id": "floor_lamp_adjust_arm",
+    "action": "adjust",
+    "name": "Adjust the floor lamp arm",
+    "description": "Adjust the floor lamp arm: one hand moves the arm by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the arm has a revolute or prismatic joint. Grasps as annotated.",
+    "part_of_interest": "arm",
+    "fallback_part": "",
+    "annotation_parts": ["arm"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "floor_lamp",
+          "part": "arm",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Arm joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Arm at 0–40 % of travel",
+          "quantity": {
+            "kind": "range",
+            "min": 0,
+            "max": 40,
+            "clamp": true
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "adjust",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Adjust the floor lamp arm",
+          "quantity": {
+            "kind": "range",
+            "min": 60,
+            "max": 100,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The arm has a revolute joint"
+        },
+        {
+          "id": "joint_kind_prismatic",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic",
+          "label": "The arm has a prismatic joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · arm",
+          "grasps": [
+            {
+              "grasp_template": "small_diameter",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_wrench",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "floor_lamp_swivel_arm",
+    "action": "turn",
+    "name": "Swivel the floor lamp arm",
+    "description": "Swivel the floor lamp arm: one hand moves the arm by its own joint, in degrees from the joint zero, clipped to the joint limit. Applicable when the arm has a continuous joint. Grasps as annotated.",
+    "part_of_interest": "arm",
+    "fallback_part": "",
+    "annotation_parts": ["arm"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "floor_lamp",
+          "part": "arm",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Arm joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Arm at 0°",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "turn",
+          "hand": "rule",
+          "unit": "deg",
+          "label": "Swivel the floor lamp arm",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_continuous",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "continuous",
+          "label": "The arm has a continuous joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "grasps_manual",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · arm",
+          "grasps": [
+            {
+              "grasp_template": "small_diameter",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_wrench",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_continuous",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "grasps_manual",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "floor_lamp_turn_knob",
+    "action": "turn",
+    "name": "Turn the floor lamp knob",
+    "description": "Turn the floor lamp knob: one hand moves the knob by its own joint, in degrees from the joint zero, clipped to the joint limit. Applicable when the knob has a continuous or revolute joint. Grasps as annotated.",
+    "part_of_interest": "knob",
+    "fallback_part": "",
+    "annotation_parts": ["knob"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "floor_lamp",
+          "part": "knob",
+          "fallback_part": ""
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "any"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Knob joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Knob at 0°",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "turn",
+          "hand": "rule",
+          "unit": "deg",
+          "label": "Turn the floor lamp knob",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_continuous",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "continuous",
+          "label": "The knob has a continuous joint"
+        },
+        {
+          "id": "joint_kind_revolute",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "revolute",
+          "label": "The knob has a revolute joint"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "knob_shape_class",
+          "kind": "heuristic",
+          "heuristic": "knob_shape",
+          "target": "target",
+          "mode": "classify",
+          "label": "Knob shape"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by knob shape",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "ribbed_knurled"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "ribbed_knurled"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lobed_polygonal"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lobed_polygonal"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round_with_pointer"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round_with_pointer"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "round_with_grip_ridge"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "bar_two_ears"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_wrench",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "bar_two_ears"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "cross_multi_arm"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod_palmar_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "parallel_extension",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "adduction_grip_thumb",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "quadpod",
+              "authored": true,
+              "heuristic_labels": {
+                "knob_shape": "lever_one_side"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_continuous",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_continuous",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_revolute",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_revolute",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "knob_shape_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "knob_shape_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  }
+]

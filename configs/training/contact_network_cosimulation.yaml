@@ -1,0 +1,16 @@
+# Contact network of the co-simulation: the grasp network fine-tuned with the pinch-and-pull contacts added.
+init: grasp                    # starting network: the released grasp network (or --init FILE)
+data: [presses, oakink_grasps, grab_grasps, articulated_grasps, pinch_pull]   # shard folders of the training contacts
+epochs: 3                      # passes over the training states
+lr: 1.0e-4                     # peak learning rate of the one-cycle schedule (AdamW)
+batch: 32                      # contact states per batch
+force_w: 10.0                  # weight of the total-force term
+pen_w: 20.0                    # weight of the penetration term
+evaluate:                      # held-out sets scored after training (test: the held-out 10 %; all: every contact)
+  presses: test
+  unseen_shapes: all
+  oakink_grasps: test
+  grab_grasps: test
+  articulated_grasps: test
+  pinch_pull: test
+baseline_from: presses         # shards the rigid-overlap baseline is fitted on

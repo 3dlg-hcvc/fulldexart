@@ -1,0 +1,5 @@
+# Execution settings shared by every step.
+device: cuda:0        # torch device of the learned models and the optimizers
+at_once: auto         # jobs that run side by side, on every visible GPU: auto (as many as the free memory and the CPU cores allow) or a number
+seed: 0               # random seed of every sampling step
+deterministic: true   # deterministic GPU kernels, and the entry scripts set CUBLAS_WORKSPACE_CONFIG=:4096:8 and PYTHONHASHSEED=0 (restarting once with the same command): the scene stages and the grasp synthesis repeat exactly on the same machine

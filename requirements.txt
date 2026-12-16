@@ -1,0 +1,31 @@
+# The pipeline, the evaluation and the training of the learned priors (Python 3.10, PyTorch with CUDA 12.4). The deformable hand
+# simulation runs in an environment of its own: fulldexart/hand_simulation/requirements.txt.
+--extra-index-url https://download.pytorch.org/whl/cu124
+numpy==2.2.6
+scipy==1.15.3
+torch==2.6.0
+smplx==0.1.28
+trimesh==4.11.0
+rtree==1.4.1
+embreex==4.4.0
+networkx==3.4.2
+open3d==0.19.0
+warp-lang==1.16.0
+scikit-image==0.25.2
+shapely==2.1.2
+matplotlib==3.10.8
+pygltflib==1.16.5
+omegaconf==2.3.1
+pyyaml==6.0.3
+zuko==1.6.0
+# VPoser (its weights: README.md)
+human_body_prior @ git+https://github.com/nghorbani/human_body_prior.git@4c246d8a83ce16d3cff9c79dcf04d81fa440a6bc
+loguru==0.7.3
+
+# Training the priors
+lightning==2.5.*
+pandas==2.3.3
+pyarrow==22.0.0
+joblib==1.5.3
+# Building the motion corpus also needs SOMA-X 0.3.1 and Kimodo 1.0.0, and decomposing the parts of further bottles into
+# superquadrics SuperFlex with torch_geometric, libigl and pygltftoolkit: install them from their repositories (README.md).

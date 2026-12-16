@@ -1,0 +1,12 @@
+{
+ "faucet_joint_roles|3dc200/13_0be/2": {
+  "asset_revision": "247fbafefa3ac374471873b7838fa02da6d0d4c2e9e923b28af1bf1d407f92b0",
+  "result": {
+   "label": "resolved",
+   "roles": {
+    "flow": "2:0",
+    "temperature": "2:1"
+   }
+  }
+ }
+}

@@ -1,0 +1,17 @@
+# Grasp selection: candidate checks and body-aware ranking.
+scene_check: true                 # the swept hand stays out of the still scene solids around the object
+wrist_total_deg: 60               # bound on the whole wrist angle in the wrist check (null: the per-axis range only)
+closing_front_deg: 50             # closings (not lids): the stance faces the object's front or the open part's inner face within this angle (null: the object's front within 30 deg, as every other episode)
+closing_pool: true                # closings rank prehensile and non-prehensile candidates in one pool, with closing_template_prior (false: prehensile first)
+lid_stage: true                   # lid openings and closings try the lid family in their own stage when no prehensile candidate is valid (false: the lid family is part of the non-prehensile fallback)
+run_rejected: true                # when no candidate passes the checks, those that miss them by least are simulated (false: the episode ends without a run)
+push_share_percent: 0             # share of the furniture door and drawer closings with a valid prehensile candidate that run the best valid non-prehensile one
+closed_band_frac: 0.05            # a closing whose motion ends within this fraction of its joint range from the closed value is planned at its exact end state (its last frame), on the closed twin (0: only a motion that ends at the closed value)
+arm_check_push: false             # a closing whose prehensile body motion leaves the arm implausible runs again with the best valid non-prehensile candidate
+closing_template_prior:           # nats added to a closing candidate's body cost by its grasp template (prehensile: any prehensile template)
+  flat_3_finger: 0.0
+  curled_3_finger: 0.0
+  curled_2_finger: 0.6
+  index_press: 1.367
+  thumb_press: 1.534
+  prehensile: 0.987

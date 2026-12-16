@@ -1,0 +1,86 @@
+# ParaHome evaluation (paper Sec. 5.1, supplement "Pipeline Evaluation Details").
+# External data and models are located through configs/paths.yaml (or environment variables):
+#   parahome, parahome_digital_twins, smplx_models, mano_models, mano_smplx_vertex_ids, superdex_python, outputs.
+
+parahome:
+  fps: 30
+  test_performers: [p25, p35, p5, p9]        # held-out set
+  clips: data/parahome/evaluation_clips.json  # 3 trajectories per interaction, 24 interactions
+  interactions: data/parahome/interactions.json
+  part_masses: data/parahome/part_masses.json   # moving-part masses, shared with the asset build
+  finger_flexion_axes: data/parahome/finger_flexion_axes.json
+
+  # Clip selection (one clip = one opening or closing motion of one part).
+  clip_rules:
+    joint_speed: {revolute: 0.004, prismatic: 0.0015}   # rad / m per frame, 5-frame mean
+    min_excursion: {revolute: 0.2, prismatic: 0.04}     # rad / m
+    gap_frames: 10              # moving runs this close are one motion
+    pre_frames: 30              # approach kept before the part moves
+    post_frames: 15             # kept after the hand lets go
+    hold_max_frames: 15         # at most this long after the part settles
+    settle_fraction: 0.95       # the part settles at 95 % of its travel
+    release_distance_m: 0.03    # let go: every glove joint farther than this ...
+    release_frames: 5           # ... for this many frames
+    contact_distance_m: 0.015   # a glove joint this close to a surface touches it
+    hand_driven_fraction: 0.25  # hand on the moving part for at least this share of its moving frames
+    base_shift_m: 0.05          # the base moves: its positions span this much
+    base_follow_m: 0.005        # ... or the hands follow it (p90 hand-object distance grows by this)
+    base_still: [0.01, 2.0]     # m, deg: approach / tail frames keep the base this close to its pose at the motion
+    movable_objects: [laptop, trashbin]
+
+kinematic:
+  hand_on_part_m: 0.015         # hand on the part: within 1.5 cm of its surface while it moves
+  scene_still: [0.02, 2.0]      # m, deg: scene solids stay this still over the clip
+  grid_voxel_m: {part: 0.002, base: 0.003, other: 0.005}
+
+simulation:
+  fps: 30
+  substeps: 4                   # per frame
+  solver_iterations: 16         # per substep
+  settle_s: 0.1                 # hands settle on their first targets with the part held
+  hold_frames: 15               # a motion with its own timing is held at its last targets before scoring
+  contact:
+    friction: 1.0               # hand-part
+    penalty: 1.0e+9
+    normal_damping: 0.01
+    smoothing_m: 5.0e-5
+    threshold_m: 5.0e-5
+    friction_falloff_m_s: 1.0e-4
+  joint:
+    weight_fraction: 0.05       # Coulomb joint friction: 5 % of the part weight ...
+    min_force_n: 2.0            # ... and at least 2 N (at the radius of gyration for hinges)
+    viscous_speed: {revolute: 2.0, prismatic: 0.2}    # viscous damping = Coulomb friction / this speed
+    limit_stiffness: {revolute: 1.0e+4, prismatic: 1.0e+5}
+    limit_damping: {revolute: 10.0, prismatic: 100.0}
+  wrist:
+    position: [2000.0, 45.0, 0.05]      # stiffness N/m, damping, saturation m (100 N force limit)
+    rotation: [8.0, 0.6, 2.0]           # stiffness N m/rad, damping, saturation rad
+  finger:
+    stiffness: 20.0             # N m/rad per finger joint, damping 1 % of it
+    force_limits_n: {thumb: 25.0, index: 15.0, middle: 15.0, ring: 10.0, little: 10.0}
+  pressing:                     # kinematic hands: fingers near the part press on it
+    distance_m: 0.005
+    fraction: 0.25              # of the finger force limits
+    ramp_frames: 6              # frames for a finger to start or stop pressing
+  success_tolerance: 0.1        # final state within 10 % of the ground-truth motion range
+  onset_fraction: 0.02          # motion onset: 2 % of the motion range from the start state
+  cases:
+    no_pressing: {}
+    pressing: {pressing: true}
+    own_forces: {own_forces: true, wrist_feed_forward: true}
+
+# Per part: joint limits (ParaHome joint values: 0.5 and 99.5 percentiles over all recordings), closed joint value and the
+# sign of opening (opening amount = sign x (q - closed)). The part masses are in parahome.part_masses.
+parts:
+  drawer_part1:         {joint_range: [-0.002749350816004949, 0.244699168621605], closed: 0.0, sign: 1.0}
+  drawer_part2:         {joint_range: [-0.003684091545872263, 0.21607023991099672], closed: 0.0, sign: 1.0}
+  gasstove_part1:       {joint_range: [-0.03653699275155595, 2.5907468735592643], closed: 0.0, sign: 1.0}
+  gasstove_part2:       {joint_range: [-0.13823519475296445, 2.5209972405993213], closed: 0.0, sign: 1.0}
+  laptop_part1:         {joint_range: [-2.549522493585488, -0.15377542035934677], closed: -2.4657585340783905, sign: 1.0}
+  microwave_part1:      {joint_range: [-0.0367403920825888, 1.8105379813998328], closed: 0.0, sign: 1.0}
+  refrigerator_part1:   {joint_range: [-0.013137769399544669, 1.932468948895385], closed: 0.0, sign: 1.0}
+  refrigerator_part2:   {joint_range: [-0.01379232976981016, 2.08191929773488], closed: 0.0, sign: 1.0}
+  sink_part1:           {joint_range: [-1.667436049391633, 0.05471944749978329], closed: 0.0, sign: -1.0}
+  sink_part2:           {joint_range: [-0.014552564229457825, 1.6551932541844765], closed: 0.0, sign: 1.0}
+  trashbin_part1:       {joint_range: [-0.055408971130145694, 1.7490295672603824], closed: 0.0, sign: 1.0}
+  washingmachine_part1: {joint_range: [-0.07006606741647392, 2.8448754523560367], closed: 0.0, sign: 1.0}

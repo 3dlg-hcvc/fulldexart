@@ -1,0 +1,11 @@
+# Grasp synthesis: the articulation-aware grasp affordance field, grasp placement, placement scoring and grasp optimization.
+hand_selection: both              # both: one synthesis round per hand and the grasp selection chooses by the body; plan: the plan's hand (a tie: both)
+exclude_templates: [wrench_2_finger]   # grasp templates left out of the synthesis
+placement:
+  top_k: 4                        # grasp placements optimized per (grasp template, hand) pair
+optimization:
+  contact_patch_task: true        # the contact-patch task term in the grasp optimization
+push:
+  templates: [curled_2_finger, curled_3_finger, flat_3_finger, index_press, thumb_press]   # non-prehensile templates placed by the push placement; pool: the episode pool's non-prehensile templates
+  top_k: 12                       # push placements kept per (template, hand) pair
+  face_inset: false               # press placements keep each pad centre a pad radius inside the pressed face's border

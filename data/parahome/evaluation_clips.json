@@ -1,0 +1,125 @@
+{
+ "about": "ParaHome evaluation clips: 3 trajectories for each of the 24 interactions (12 parts, opening and closing). Clip id: <sequence>_<first frame, 5 digits>_<object>_<part>.",
+ "interactions": {
+  "drawer_part1_closing": [
+   "s136_00399_drawer_part1",
+   "s190_00570_drawer_part1",
+   "s192_00572_drawer_part1"
+  ],
+  "drawer_part1_opening": [
+   "s132_00983_drawer_part1",
+   "s21_00447_drawer_part1",
+   "s27_01367_drawer_part1"
+  ],
+  "drawer_part2_closing": [
+   "s135_03720_drawer_part2",
+   "s195_00620_drawer_part2",
+   "s45_01521_drawer_part2"
+  ],
+  "drawer_part2_opening": [
+   "s135_03653_drawer_part2",
+   "s195_00553_drawer_part2",
+   "s26_00607_drawer_part2"
+  ],
+  "gasstove_part1_closing": [
+   "s131_01267_gasstove_part1",
+   "s134_04472_gasstove_part1",
+   "s193_01380_gasstove_part1"
+  ],
+  "gasstove_part1_opening": [
+   "s130_03285_gasstove_part1",
+   "s134_02278_gasstove_part1",
+   "s192_04075_gasstove_part1"
+  ],
+  "gasstove_part2_closing": [
+   "s134_04147_gasstove_part2",
+   "s191_01552_gasstove_part2",
+   "s21_04636_gasstove_part2"
+  ],
+  "gasstove_part2_opening": [
+   "s195_05330_gasstove_part2",
+   "s21_03587_gasstove_part2",
+   "s24_02939_gasstove_part2"
+  ],
+  "laptop_part1_closing": [
+   "s190_02095_laptop_part1",
+   "s23_02791_laptop_part1",
+   "s45_03997_laptop_part1"
+  ],
+  "laptop_part1_opening": [
+   "s192_01764_laptop_part1",
+   "s194_03292_laptop_part1",
+   "s195_01466_laptop_part1"
+  ],
+  "microwave_part1_closing": [
+   "s131_00590_microwave_part1",
+   "s193_00892_microwave_part1",
+   "s21_01447_microwave_part1"
+  ],
+  "microwave_part1_opening": [
+   "s194_00177_microwave_part1",
+   "s24_00919_microwave_part1",
+   "s46_00476_microwave_part1"
+  ],
+  "refrigerator_part1_closing": [
+   "s24_00841_refrigerator_part1",
+   "s27_04486_refrigerator_part1",
+   "s46_00300_refrigerator_part1"
+  ],
+  "refrigerator_part1_opening": [
+   "s193_00698_refrigerator_part1",
+   "s27_04411_refrigerator_part1",
+   "s46_00207_refrigerator_part1"
+  ],
+  "refrigerator_part2_closing": [
+   "s130_02301_refrigerator_part2",
+   "s25_03089_refrigerator_part2",
+   "s27_03375_refrigerator_part2"
+  ],
+  "refrigerator_part2_opening": [
+   "s190_03578_refrigerator_part2",
+   "s24_01715_refrigerator_part2",
+   "s25_01778_refrigerator_part2"
+  ],
+  "sink_part1_closing": [
+   "s130_02967_sink_part1",
+   "s24_03826_sink_part1",
+   "s46_02686_sink_part1"
+  ],
+  "sink_part1_opening": [
+   "s130_03927_sink_part1",
+   "s134_02677_sink_part1",
+   "s24_03761_sink_part1"
+  ],
+  "sink_part2_closing": [
+   "s133_00558_sink_part2",
+   "s134_01296_sink_part2",
+   "s24_02687_sink_part2"
+  ],
+  "sink_part2_opening": [
+   "s132_03666_sink_part2",
+   "s133_00441_sink_part2",
+   "s193_00094_sink_part2"
+  ],
+  "trashbin_part1_closing": [
+   "s195_02541_trashbin_part1",
+   "s26_03304_trashbin_part1",
+   "s45_02596_trashbin_part1"
+  ],
+  "trashbin_part1_opening": [
+   "s190_02865_trashbin_part1",
+   "s195_02457_trashbin_part1",
+   "s22_04021_trashbin_part1"
+  ],
+  "washingmachine_part1_closing": [
+   "s131_01999_washingmachine_part1",
+   "s194_01376_washingmachine_part1",
+   "s45_00638_washingmachine_part1"
+  ],
+  "washingmachine_part1_opening": [
+   "s190_01337_washingmachine_part1",
+   "s193_02876_washingmachine_part1",
+   "s45_00424_washingmachine_part1"
+  ]
+ }
+}

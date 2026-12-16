@@ -1,0 +1,153 @@
+[
+  {
+    "id": "spray_bottle_use",
+    "action": "spray",
+    "name": "Pick the spray bottle up, spray, put it down",
+    "description": "Pick the spray bottle up, spray, put it down. One grasp on two parts: the hand holds the bottle and pulls the trigger by the trigger's own joint; the bottle is carried.",
+    "part_of_interest": "handle",
+    "fallback_part": "container",
+    "annotation_schema": {
+      "hand_function": {
+        "required": true,
+        "value_labels": {
+          "holding": "Holding the bottle"
+        },
+        "labels": [
+          "holding"
+        ]
+      }
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "plan",
+          "kind": "plan",
+          "module": "pick_and_actuate",
+          "label": "Plan · pick up, actuate, put down",
+          "carried": true,
+          "grasp": "spray_trigger_index"
+        },
+        {
+          "id": "target",
+          "kind": "target",
+          "category": "spray_bottle",
+          "part": "handle",
+          "label": "Target part"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Handle joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Handle at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "authored",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps · bottle and trigger",
+          "grasps": [
+            {
+              "grasp_template": "spray_trigger_index",
+              "authored": true,
+              "heuristic_labels": {
+                "hand_function": "holding"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "spray_trigger_2_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "hand_function": "holding"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "pool",
+          "kind": "filter_grasps",
+          "label": "Grasp pool",
+          "fixed_labels": {
+            "hand_function": "holding"
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "spray",
+          "hand": "right",
+          "unit": "percent",
+          "label": "Pick the spray bottle up, spray, put it down",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "authored",
+          "to": "pool",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "pool",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        }
+      ]
+    }
+  }
+]

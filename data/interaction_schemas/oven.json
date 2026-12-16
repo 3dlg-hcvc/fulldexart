@@ -1,0 +1,1144 @@
+[
+  {
+    "id": "oven_open_door",
+    "action": "open",
+    "name": "Open the oven door",
+    "description": "Open the oven door by its hinge. Starts closed and opens by 30–90°, clipped to the joint limit. Grasps are pooled with the opposite-direction schema.",
+    "part_of_interest": "door",
+    "fallback_part": "",
+    "annotation_parts": ["door", "door_handle"],
+    "missing_subpart_fallback": "door",
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "oven",
+          "part": "door",
+          "fallback_part": ""
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Open the oven door",
+          "action": "articulate",
+          "semantic_action": "open",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_motion",
+          "kind": "joint",
+          "label": "Door joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "source_observations": [
+                {
+                  "keyframe": 160,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 138,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 81,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 149,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 73,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 77,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 133,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 247,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 237,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 246,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 234,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 244,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 241,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 242,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 238,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 236,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 240,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 20,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "small_diameter",
+              "source_observations": [
+                {
+                  "keyframe": 102,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 92,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 93,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 213,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 57,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 59,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 60,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 120,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": true,
+                "mode": "rotation",
+                "rotation_index": 0,
+                "max_contact_slide_mm": 4.0,
+                "max_wrist_rotation_deg": 30.0,
+                "max_phalanx_delta_deg": 18.0
+              }
+            },
+            {
+              "grasp_template": "palmar_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 71,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 76,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "lateral",
+              "source_observations": [
+                {
+                  "keyframe": 152,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "duck_wrap_2_finger",
+              "source_observations": [
+                {
+                  "keyframe": 72,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 67,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "wrench",
+              "source_observations": [
+                {
+                  "keyframe": 85,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 82,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": true,
+                "mode": "nudge",
+                "max_contact_slide_mm": 6.0,
+                "max_wrist_rotation_deg": 15.0,
+                "max_phalanx_delta_deg": 12.0
+              }
+            },
+            {
+              "grasp_template": "fixed_hook",
+              "source_observations": [
+                {
+                  "keyframe": 157,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "source_observations": [
+                {
+                  "keyframe": 21,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            }
+          ]
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Door closed (0 % of travel: the joint's closed limit)",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "oven",
+            "part": "door",
+            "source_node": "grasps_annotations",
+            "schema_id": "oven_close_door"
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        }
+      ],
+      "edges": [
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "joint_motion"
+        },
+        {
+          "from_port": "joint",
+          "to_port": "joint",
+          "from": "joint_motion",
+          "to": "motion"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "joint_motion",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_motion",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        }
+      ]
+    }
+  },
+  {
+    "id": "oven_close_door",
+    "action": "close",
+    "name": "Close the oven door",
+    "description": "Close the oven door by its hinge. Starts 30–90° open (clipped to the joint limit) and closes fully. Grasps are pooled with the opposite-direction schema.",
+    "part_of_interest": "door",
+    "fallback_part": "",
+    "annotation_parts": ["door", "door_handle"],
+    "missing_subpart_fallback": "door",
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "oven",
+          "part": "door",
+          "fallback_part": ""
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Close the oven door",
+          "action": "articulate",
+          "semantic_action": "close",
+          "hand": "rule",
+          "unit": "percent",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_motion",
+          "kind": "joint",
+          "label": "Door joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "duck_wrap_3_finger",
+              "source_observations": [
+                {
+                  "keyframe": 139,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 140,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 83,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 84,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 153,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "small_diameter",
+              "source_observations": [
+                {
+                  "keyframe": 103,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 104,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 94,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 58,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": true,
+                "mode": "rotation",
+                "rotation_index": 0,
+                "max_contact_slide_mm": 4.0,
+                "max_wrist_rotation_deg": 30.0,
+                "max_phalanx_delta_deg": 18.0
+              }
+            },
+            {
+              "grasp_template": "duck_wrap_2_finger",
+              "source_observations": [
+                {
+                  "keyframe": 86,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 87,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 150,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 68,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 134,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "lateral",
+              "source_observations": [
+                {
+                  "keyframe": 158,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 95,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "duck_wrap_4_finger",
+              "source_observations": [
+                {
+                  "keyframe": 74,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 22,
+                  "part": "door_handle",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              }
+            },
+            {
+              "grasp_template": "medium_wrap",
+              "source_observations": [
+                {
+                  "keyframe": 214,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 121,
+                  "part": "door_handle",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": true,
+                "mode": "rotation",
+                "rotation_index": 0,
+                "max_contact_slide_mm": 4.0,
+                "max_wrist_rotation_deg": 30.0,
+                "max_phalanx_delta_deg": 18.0
+              }
+            }
+          ]
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Door open (30–90°, clipped to the joint limit)",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "oven",
+            "part": "door",
+            "source_node": "grasps_annotations",
+            "schema_id": "oven_open_door"
+          }
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "opening_side",
+          "label": "Hand · the side the door opens toward"
+        },
+        {
+          "id": "grasps_nonprehensile_close",
+          "kind": "manual_grasps",
+          "label": "Non-prehensile closing pushes",
+          "grasps": [
+            {
+              "grasp_template": "flat_3_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "index_press",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            },
+            {
+              "grasp_template": "curled_2_finger",
+              "authored": true,
+              "heuristic_labels": {},
+              "source_observations": []
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "joint_motion"
+        },
+        {
+          "from_port": "joint",
+          "to_port": "joint",
+          "from": "joint_motion",
+          "to": "motion"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "joint_motion",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_motion",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "grasps_nonprehensile_close",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "oven_turn_knob",
+    "action": "turn",
+    "name": "Turn the oven knob",
+    "description": "Turn the oven knob by its own joint. Starts at rest and turns by 30–90°, clipped to the joint limit. Grasps as annotated.",
+    "part_of_interest": "knob",
+    "fallback_part": "",
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "oven",
+          "part": "knob",
+          "fallback_part": ""
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Combine grasp pools"
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "label": "Turn the oven knob",
+          "action": "articulate",
+          "semantic_action": "turn",
+          "hand": "rule",
+          "unit": "deg",
+          "quantity": {
+            "kind": "range",
+            "min": 30,
+            "max": 90,
+            "clamp": true
+          }
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_motion",
+          "kind": "joint",
+          "label": "Knob joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": [
+            {
+              "grasp_template": "lateral",
+              "source_observations": [
+                {
+                  "keyframe": 221,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 159,
+                  "part": "knob",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 154,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 155,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 122,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": false,
+                "mode": "rigid"
+              }
+            },
+            {
+              "grasp_template": "tip_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 229,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 18,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": false,
+                "mode": "rigid"
+              }
+            },
+            {
+              "grasp_template": "quadpod",
+              "source_observations": [
+                {
+                  "keyframe": 216,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 91,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": false,
+                "mode": "rigid"
+              }
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "source_observations": [
+                {
+                  "keyframe": 230,
+                  "hand": "right"
+                },
+                {
+                  "keyframe": 231,
+                  "hand": "left"
+                },
+                {
+                  "keyframe": 156,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 19,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                },
+                {
+                  "keyframe": 23,
+                  "part": "knob",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "observation_policy": "explicit",
+              "grasp_config": {
+                "motion": false,
+                "within_hand": false,
+                "motion_at_contact": false
+              },
+              "grasp_adaptation": {
+                "enabled": false,
+                "mode": "rigid"
+              }
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "source_observations": [
+                {
+                  "keyframe": 24,
+                  "part": "knob",
+                  "hand": "right",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            },
+            {
+              "grasp_template": "lateral_wrench",
+              "source_observations": [
+                {
+                  "keyframe": 49,
+                  "part": "knob",
+                  "hand": "left",
+                  "heuristic_labels": {}
+                }
+              ],
+              "annotation_only": true
+            }
+          ]
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "deg",
+          "label": "Knob at rest (0°)",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from_port": "target",
+          "to_port": "target",
+          "from": "target",
+          "to": "joint_motion"
+        },
+        {
+          "from_port": "joint",
+          "to_port": "joint",
+          "from": "joint_motion",
+          "to": "motion"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_motion",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "joint_motion",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,20 @@
+# Plan models: transformers that predict the pelvis, ankle and wrist trajectories of a 61-frame window as residuals
+# from cubic Hermite splines, block by block with a Gaussian mixture, one model per stage (every 4th frame, then the
+# remaining frames). The plan pass uses plan_coarse + plan_fine; the body passes body_coarse + body_fine.
+n: 61                     # window length (frames at 30 Hz)
+width: 384                # transformer width
+depth: 8                  # transformer layers
+heads: 6                  # attention heads
+K: 8                      # mixture components of the residual density
+batch: 256                # windows per batch
+lr: 3.0e-4                # peak learning rate
+ema: 0.9995               # decay of the weight average that is saved
+whole_p: 0.1              # share of windows whose observations cover the whole window
+sparse_p: 0.15            # share of windows with sparse observations
+val_every: 2000           # steps between validations; the checkpoint with the best validation loss is kept
+eval_every: 10000         # steps between generation checks (prescribed values in 256 drawn validation plans)
+levels:
+  plan_coarse: {s: 4, S: 0, steps: 60000, hist_noise: 0.0}    # every 4th frame, between the window ends; clean history
+  plan_fine: {s: 1, S: 4, steps: 40000, hist_noise: 0.0}      # every frame, between the coarse frames; clean history
+  body_coarse: {s: 4, S: 0, steps: 60000, hist_noise: 0.1}    # as plan_coarse, with noisy history frames
+  body_fine: {s: 1, S: 4, steps: 40000, hist_noise: 0.1}      # as plan_fine, with noisy history frames

@@ -1,0 +1,4 @@
+# Finger posture reference of the deformable hand simulation per task kind (the task field of the episode name); 'default' for
+# every other task. grasp: the fingers are held toward the grasp's own posture; ratchet: per digit toward the more flexed of the
+# grasp's posture and the current one (a closing digit is not pulled back open).
+default: grasp

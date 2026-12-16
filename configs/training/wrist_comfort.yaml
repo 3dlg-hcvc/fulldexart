@@ -1,0 +1,10 @@
+# Wrist comfort model: conditional normalising flow over the hand pose relative to the body heading frame.
+steps: 10000              # optimiser steps (AdamW, one-cycle schedule)
+bs: 4096                  # hand poses per batch
+lr: 1.0e-3                # peak learning rate
+wd: 1.0e-3                # weight decay
+transforms: 6             # flow transforms
+hidden: [128, 128]        # hidden layers of each transform's network
+bins: 8                   # spline bins of each transform
+noise_pos: 0.01           # training noise on the hand position (m)
+noise_rot: 0.035          # training noise on the hand rotation (rad, rotation vector)

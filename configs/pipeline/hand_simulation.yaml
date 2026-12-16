@@ -1,0 +1,12 @@
+# Deformable hand simulation (hand-part co-simulation): the behaviours of the simulation and the part model.
+press_load: true             # a one-sided press loads the pad toward the force the part's joint needs along its motion
+start_depenetration: true    # the simulation's first state is moved out of the part before the first frame
+normal_first_release: true   # the release first separates the contacts along their normals, then the hand turns away
+approach_clearance: true     # the planned approach keeps the grasped part an obstacle with clearance until the contact frame
+release_reach: true          # the release plan keeps the wrist within the body's arm reach
+part_free: true              # the part moves under its own dynamics over the whole simulated window (approach and release)
+release_at_rest: true        # the release starts only when the simulated part is at rest
+angle_from_previous: true    # the part's angle is solved starting from the previous frame's angle
+press_need: true             # the pressing pad moves in toward the force the part needs
+release_body_turn: true      # the release's wrist turn follows the body's own hand over the release window
+counterbalance_min_kg: 0.0   # horizontal hinges heavier than this get a gravity counterbalance in the part model

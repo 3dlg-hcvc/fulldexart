@@ -1,0 +1,530 @@
+[
+  {
+    "id": "stovetop_kettle_remove_lid",
+    "action": "remove",
+    "name": "Lift off the stovetop kettle lid",
+    "description": "Lift off the stovetop kettle lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a prismatic free joint. Grasps are pooled with stovetop_kettle_replace_lid.",
+    "part_of_interest": "lid",
+    "fallback_part": "lid",
+    "annotation_parts": ["lid", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "stovetop_kettle",
+          "part": "lid",
+          "fallback_part": "lid"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 0 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "remove",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Lift off the stovetop kettle lid",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_prismatic_free",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic_free",
+          "label": "The lid has a prismatic free joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "stovetop_kettle",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "stovetop_kettle_replace_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "lid_handle_class",
+          "kind": "heuristic",
+          "heuristic": "lid_handle",
+          "target": "target",
+          "mode": "classify",
+          "label": "Lid handle"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by lid handle",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "knob"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "knob"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "loop_bail_tab"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "loop_bail_tab"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic_free",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic_free",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "lid_handle_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "lid_handle_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  },
+  {
+    "id": "stovetop_kettle_replace_lid",
+    "action": "replace",
+    "name": "Put back the stovetop kettle lid",
+    "description": "Put back the stovetop kettle lid: one hand moves the lid by its own joint, in percent of the joint travel from its closed end (range_min). Applicable when the lid has a prismatic free joint. Grasps are pooled with stovetop_kettle_remove_lid.",
+    "part_of_interest": "lid",
+    "fallback_part": "lid",
+    "annotation_parts": ["lid", "handle"],
+    "grasp_config": {
+      "motion": false,
+      "within_hand": false,
+      "motion_at_contact": false
+    },
+    "program": {
+      "version": 1,
+      "wiring_version": 5,
+      "applicability": "schema_applicability",
+      "nodes": [
+        {
+          "id": "target",
+          "kind": "target",
+          "label": "Target part",
+          "category": "stovetop_kettle",
+          "part": "lid",
+          "fallback_part": "lid"
+        },
+        {
+          "id": "schema_applicability",
+          "kind": "applicability",
+          "label": "Schema applicability",
+          "operator": "all"
+        },
+        {
+          "id": "part_joint",
+          "kind": "joint",
+          "label": "Lid joint · auto",
+          "target": "target",
+          "joint": "auto"
+        },
+        {
+          "id": "start",
+          "kind": "state",
+          "mode": "initial",
+          "unit": "percent",
+          "label": "Lid at 100 % of travel",
+          "quantity": {
+            "kind": "exact",
+            "value": 100
+          }
+        },
+        {
+          "id": "motion",
+          "kind": "action",
+          "action": "articulate",
+          "semantic_action": "replace",
+          "hand": "rule",
+          "unit": "percent",
+          "label": "Put back the stovetop kettle lid",
+          "quantity": {
+            "kind": "exact",
+            "value": 0
+          }
+        },
+        {
+          "id": "grasps_annotations",
+          "kind": "annotated_grasps",
+          "label": "Annotated grasps · this schema",
+          "grasps": []
+        },
+        {
+          "id": "endpoint",
+          "kind": "checkpoint",
+          "label": "Save scene and human endpoint"
+        },
+        {
+          "id": "joint_kind_prismatic_free",
+          "kind": "heuristic",
+          "heuristic": "part_joint_kind",
+          "target": "target",
+          "mode": "require",
+          "expect": "prismatic_free",
+          "label": "The lid has a prismatic free joint"
+        },
+        {
+          "id": "grasps_borrowed",
+          "kind": "borrowed_grasps",
+          "label": "Borrow grasps · opposite direction",
+          "query": {
+            "category": "stovetop_kettle",
+            "part": "lid",
+            "source_node": "grasps_annotations",
+            "schema_id": "stovetop_kettle_remove_lid"
+          }
+        },
+        {
+          "id": "grasps",
+          "kind": "merge_grasps",
+          "label": "Own + borrowed grasps"
+        },
+        {
+          "id": "hand_rule",
+          "kind": "hand_rule",
+          "rule": "part_side",
+          "label": "Hand · the grasp's side of the object"
+        },
+        {
+          "id": "lid_handle_class",
+          "kind": "heuristic",
+          "heuristic": "lid_handle",
+          "target": "target",
+          "mode": "classify",
+          "label": "Lid handle"
+        },
+        {
+          "id": "grasps_shape",
+          "kind": "manual_grasps",
+          "label": "Assigned grasps by lid handle",
+          "grasps": [
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "knob"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "tripod",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "knob"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "lateral_pinch",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "loop_bail_tab"
+              },
+              "source_observations": []
+            },
+            {
+              "grasp_template": "wrench_2_finger",
+              "authored": true,
+              "heuristic_labels": {
+                "lid_handle": "loop_bail_tab"
+              },
+              "source_observations": []
+            }
+          ]
+        },
+        {
+          "id": "grasps_shape_match",
+          "kind": "filter_grasps",
+          "label": "Match the part's shape"
+        }
+      ],
+      "edges": [
+        {
+          "from": "target",
+          "to": "part_joint",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "start",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "part_joint",
+          "to": "motion",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "start",
+          "to": "motion",
+          "from_port": "condition",
+          "to_port": "condition"
+        },
+        {
+          "from": "motion",
+          "to": "endpoint",
+          "from_port": "then",
+          "to_port": "after"
+        },
+        {
+          "from": "target",
+          "to": "joint_kind_prismatic_free",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "joint_kind_prismatic_free",
+          "to": "schema_applicability",
+          "from_port": "condition",
+          "to_port": "conditions"
+        },
+        {
+          "from": "grasps_annotations",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps_borrowed",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        },
+        {
+          "from": "grasps",
+          "to": "motion",
+          "from_port": "grasps",
+          "to_port": "grasps"
+        },
+        {
+          "from": "hand_rule",
+          "to": "motion",
+          "from_port": "hand",
+          "to_port": "hand"
+        },
+        {
+          "from": "target",
+          "to": "hand_rule",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "part_joint",
+          "to": "hand_rule",
+          "from_port": "joint",
+          "to_port": "joint"
+        },
+        {
+          "from": "target",
+          "to": "lid_handle_class",
+          "from_port": "target",
+          "to_port": "target"
+        },
+        {
+          "from": "grasps_shape",
+          "to": "grasps_shape_match",
+          "from_port": "grasps",
+          "to_port": "pool"
+        },
+        {
+          "from": "lid_handle_class",
+          "to": "grasps_shape_match",
+          "from_port": "classification",
+          "to_port": "classification"
+        },
+        {
+          "from": "grasps_shape_match",
+          "to": "grasps",
+          "from_port": "grasps",
+          "to_port": "pools"
+        }
+      ]
+    }
+  }
+]
