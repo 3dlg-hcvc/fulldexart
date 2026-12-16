@@ -5,7 +5,6 @@
 smplx_models: ""                 # [FULLDEXART_SMPLX]  folder with SMPLX_NEUTRAL.npz / SMPLX_MALE.npz / SMPLX_FEMALE.npz
 mano_models: ""                  # [FULLDEXART_MANO]   folder with MANO_RIGHT.pkl / MANO_LEFT.pkl
 mano_smplx_vertex_ids: ""        # [FULLDEXART_MANO_SMPLX_IDS]  MANO_SMPLX_vertex_ids.pkl (SMPL-X website)
-vposer: ""                       # [FULLDEXART_VPOSER]  VPoser v2.0 model folder (V02_05.yaml, snapshots/)
 mano_regions: ""                 # [FULLDEXART_MANO_REGIONS] hand region map: manotorch's assets/anchor/merged_vertex_assignment.txt (also in CPF)
 hand_model: outputs/hand_model   # [FULLDEXART_HAND_MODEL] the deformable hand model built from MANO by scripts/build_hand_model.py
 

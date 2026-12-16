@@ -1,7 +1,7 @@
-"""Body and hand models: SMPL-X with its full shape space, the VPoser pose prior, and the MANO vertices embedded in SMPL-X.
+"""Body and hand models: SMPL-X with its full shape space and the MANO vertices embedded in SMPL-X.
 
-The model files come from configs/paths.yaml: `smplx_models` (SMPLX_<GENDER>.npz), `mano_smplx_vertex_ids`
-(MANO_SMPLX_vertex_ids.pkl, from the SMPL-X website) and `vposer` (the VPoser v2.0 model folder).
+The model files come from configs/paths.yaml: `smplx_models` (SMPLX_<GENDER>.npz) and `mano_smplx_vertex_ids`
+(MANO_SMPLX_vertex_ids.pkl, from the SMPL-X website).
 """
 
 from __future__ import annotations
@@ -13,12 +13,9 @@ import numpy as np
 
 from fulldexart import paths
 
-VPOSER_CONFIG = "V02_05.yaml"
-VPOSER_SNAPSHOT = "snapshots/V02_05_epoch=08_val_loss=0.03.ckpt"
 MANO_SMPLX_CORRESPONDENCE_SHA256 = "e5abe70b6574de25470475091e8008314a5b90127eb48c3e63bfa0adf8c04dcf"
 
 # loaded once per process (and device / gender)
-_VPOSER_BY_DEVICE = {}
 _SMPLX_SHAPE_MODEL_BY_DEVICE = {}
 _MANO_SMPLX_VERTEX_IDS = None
 
@@ -52,29 +49,6 @@ def mano_smplx_vertex_ids(side="left"):
         _MANO_SMPLX_VERTEX_IDS = checked
     key = "left_hand" if str(side).lower().startswith("left") else "right_hand"
     return _MANO_SMPLX_VERTEX_IDS[key].copy()
-
-
-def load_vposer(device):
-    """The VPoser v2.0 pose prior (model V02_05, epoch-8 snapshot) in evaluation mode, without gradients, on `device` (the CPU
-    when no GPU is available)."""
-    import torch
-    from human_body_prior.models.vposer_model import VPoser
-    from omegaconf import OmegaConf
-
-    dev = torch.device(device if torch.cuda.is_available() else "cpu")
-    key = str(dev)
-    if key not in _VPOSER_BY_DEVICE:
-        folder = Path(paths.get("vposer"))
-        vposer = VPoser(OmegaConf.load(folder / VPOSER_CONFIG))
-        for parameter in vposer.parameters():
-            parameter.requires_grad = False
-        state = torch.load(folder / VPOSER_SNAPSHOT, map_location=torch.device("cpu"))["state_dict"]
-        state = {k.replace("vp_model.", "") if k.startswith("vp_model.") else k: v for k, v in state.items()}
-        keys = list(vposer.state_dict().keys())
-        vposer.load_state_dict({k: v for k, v in state.items() if k in keys}, strict=False)
-        vposer.eval()
-        _VPOSER_BY_DEVICE[key] = vposer.to(dev).eval()
-    return _VPOSER_BY_DEVICE[key]
 
 
 def full_shape_smplx(device, gender="male"):

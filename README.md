@@ -11,9 +11,9 @@
 
 <sup>1</sup>Simon Fraser University &nbsp; <sup>2</sup>University of California, Irvine &nbsp; <sup>3</sup>University of California, Berkeley &nbsp; <sup>4</sup>Canada-CIFAR AI Chair, Amii
 
-[Project page](https://3dlg-hcvc.github.io/fulldexart/) · [Paper](https://arxiv.org/abs/2612.19799) · [Video](https://youtu.be/kqc4YMcqE8A)
+[Project page](https://3dlg-hcvc.github.io/fulldexart/) · [Paper](https://arxiv.org/abs/2612.19799) · [Video](https://youtu.be/kqc4YMcqE8A) · [FullDexArt-Synth dataset](https://huggingface.co/datasets/3dlg-hcvc/fulldexart) · Checkpoints (coming soon)
 
-[![A person walks up to a chest of drawers and pulls a drawer open](https://raw.githubusercontent.com/3dlg-hcvc/fulldexart/main/.github/teaser.gif)](https://youtu.be/kqc4YMcqE8A)
+[![A person walks up to a chest of drawers and pulls a drawer open: third-person view on the left, first-person view on the right](https://raw.githubusercontent.com/3dlg-hcvc/fulldexart/main/.github/teaser.gif)](https://youtu.be/kqc4YMcqE8A)
 
 FullDexArt generates full-body interactions with articulated objects in furnished scenes. Given a scene, an articulated object and
 an action on one of its parts (e.g. "open oven door"), it outputs a SMPL-X body trajectory that walks to the object, reaches,
@@ -68,11 +68,10 @@ python scripts/build_posture_data.py
 |---|---|---|
 | SMPL-X body model (and its MANO vertex correspondence file) | body motion | https://smpl-x.is.tue.mpg.de |
 | MANO hand model | grasp templates, deformable hand | https://mano.is.tue.mpg.de |
-| VPoser v2.0 | pose refinement | https://smpl-x.is.tue.mpg.de |
 | HSSD scenes | furnished scenes (`hssd_scenes`), the labels of their models (`hssd`) and their rooms (`hssd_sstk`) | [hssd-scenes](https://huggingface.co/datasets/hssd/hssd-scenes), [hssd-hab](https://huggingface.co/datasets/hssd/hssd-hab), [hssd-sstk](https://huggingface.co/datasets/hssd/hssd-sstk) |
 | Artiverse objects | articulated objects | https://huggingface.co/datasets/3dlg-hcvc/artiverse |
-| manotorch | hand region map (`assets/anchor/merged_vertex_assignment.txt`) | https://github.com/lixiny/manotorch |
-| SuperFlex | superquadric decomposition of object parts (holding grasp of the bottle interaction) | https://github.com/GabrielTavernini/superflex |
+| manotorch | one file, the hand region of each MANO vertex (`assets/anchor/merged_vertex_assignment.txt`) | https://github.com/lixiny/manotorch |
+| SuperFlex (optional) | bottle interactions on further bottles: the superquadrics that seed the holding grasp (the released bottles come with the checkpoints) | https://github.com/GabrielTavernini/superflex |
 | ParaHome | evaluation, posture data | https://jlogkim.github.io/parahome/ |
 | SuperDex | simulation-based evaluation | https://github.com/facebookresearch/project_superdex |
 | AMASS, CIRCLE, GRAB, OMOMO, BONES-SEED | training the pose prior, motion prior and wrist comfort model; AMASS, CIRCLE and OMOMO also for the posture data | [AMASS](https://amass.is.tue.mpg.de), [CIRCLE](https://github.com/Stanford-TML/circle_dataset), [GRAB](https://grab.is.tue.mpg.de), [OMOMO](https://github.com/lijiaman/omomo_release), [BONES-SEED](https://huggingface.co/datasets/bones-studio/seed) |
@@ -85,7 +84,7 @@ The grasp templates store MANO pose parameters only; the hand meshes are rebuilt
 
 | Item | Link |
 |---|---|
-| Model weights: wrist comfort model, pose prior, motion prior, deformable hand contact network; with the superquadric decompositions of the bottles of the released interactions | coming soon |
+| Checkpoints: wrist comfort model, pose prior, motion prior, contact networks of the deformable hand; with the superquadric decompositions of the bottles of the released interactions | coming soon |
 | FullDexArt-Synth, the synthetic interaction dataset | https://huggingface.co/datasets/3dlg-hcvc/fulldexart |
 
 ## Usage
@@ -156,4 +155,4 @@ python scripts/train_contact_network.py --role cosimulation --data <folder> --ou
 
 ## License
 
-The code and the data in this repository are released under the Creative Commons Attribution-NonCommercial 4.0 International license (CC BY-NC 4.0, see `LICENSE`). External assets and models keep their own licenses (see the table above).
+The code and the data in this repository are released under the Creative Commons Attribution-NonCommercial 4.0 International license (CC BY-NC 4.0, see `LICENSE`). External assets and models keep their own licenses (see the table above). The checkpoints follow the licenses of the data they were trained on.

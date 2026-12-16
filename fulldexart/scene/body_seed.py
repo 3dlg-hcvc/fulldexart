@@ -1,6 +1,6 @@
 """The body seed of an episode: a neutral body standing in front of the placed grasp, and the targets of its body solve.
 
-The mean pose of the pose prior stands on the floor at a horizontal distance at which the arm reaches the hand of the placed grasp, and
+A relaxed standing pose is put on the floor at a horizontal distance at which the arm reaches the hand of the placed grasp, and
 faces the way a person faces the object (the camera of the grasp placement). compiled_interaction_targets then solves the arm for that
 hand and writes the motion of the part. No approach motion is made."""
 
@@ -15,6 +15,33 @@ from fulldexart.scene.grasp import smplx_forward_full, world_to_yup, write_motio
 
 REACH = 0.82  # shoulder-to-hand distance of the seed, as a share of the arm's length
 ARM = {"left": (16, 18, 20), "right": (17, 19, 21)}  # SMPL-X shoulder, elbow, wrist
+# A relaxed standing pose: the axis-angle rotations (radians) of SMPL-X joints 1-21, the mean pose of VPoser v2.0.
+STANDING_POSE = np.array(
+    [
+        [-0.19479644, 0.04677905, 0.10782391],  # left hip
+        [-0.25738758, -0.059050795, -0.12664461],  # right hip
+        [0.2464249, 0.0034894433, 0.013404723],  # lower spine
+        [0.41449508, -0.029507834, -0.084195845],  # left knee
+        [0.48409143, -0.031652182, 0.057424624],  # right knee
+        [0.039002217, -0.04594566, 0.0065200604],  # middle spine
+        [-0.19932362, 0.20932229, 0.0400993],  # left ankle
+        [-0.21051008, -0.15003568, 0.05465909],  # right ankle
+        [0.036076043, 0.0028132838, 0.01018116],  # upper spine
+        [-0.00053333805, -0.00010807436, -0.00022013545],  # left foot
+        [-0.0005873192, -0.0005581641, 2.0249667e-05],  # right foot
+        [0.023677152, 0.018992309, -0.03800657],  # neck
+        [-0.0034531972, -0.062557526, -0.25056958],  # left collar
+        [0.008933249, 0.13243772, 0.20931192],  # right collar
+        [-0.100119784, -0.0011051917, 0.059661467],  # head
+        [0.11459776, -0.18870114, -0.7231215],  # left shoulder
+        [0.14195336, 0.22590716, 0.7307315],  # right shoulder
+        [0.09398839, -0.8953471, 0.12937613],  # left elbow
+        [0.08441697, 0.96740675, -0.20889065],  # right elbow
+        [-0.27009907, -0.22032872, 0.076709256],  # left wrist
+        [-0.21305773, 0.18766908, -0.051116195],  # right wrist
+    ],
+    np.float32,
+).reshape(63)
 
 
 def load_body_model():
@@ -41,16 +68,6 @@ def solver_frame_of(scene_metadata) -> dict:
         floor_z_bl=float(bounds.get("floor_z", 0.0)),
         source="room_geometry_no_approach",
     )
-
-
-def _mean_pose(device) -> np.ndarray:
-    import torch
-    from fulldexart.scene.body_model import load_vposer
-
-    vposer = load_vposer(device)
-    with torch.no_grad():
-        pose = vposer.decode(torch.zeros(1, 32, device=next(vposer.parameters()).device))["pose_body"]
-    return pose.reshape(63).detach().cpu().numpy().astype(np.float32)
 
 
 def _facing(camera_path) -> np.ndarray:
@@ -122,7 +139,7 @@ def prepare(episode_dir, *, device="cuda:0") -> dict:
     model = load_body_model()
     hand = world_to_yup(np.asarray(grasp["wrist_world"], np.float64).reshape(3), frame["room_centroid_bl"], frame["floor_z_bl"])
     (body, record) = _standing_body(
-        model, _mean_pose(device), betas, hand, _facing(ep / "stage3/manipulation_matching_camera.npz"), side, device
+        model, STANDING_POSE.copy(), betas, hand, _facing(ep / "stage3/manipulation_matching_camera.npz"), side, device
     )
     fk = smplx_forward_full(
         model,
