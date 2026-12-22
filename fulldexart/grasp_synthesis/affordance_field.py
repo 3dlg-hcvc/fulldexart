@@ -188,7 +188,7 @@ def proposal_field(g, lifted, hand, device, n_keep=24, task_support=False, grip_
     PV, PF, Vf, Ff, Nf = g['PV'], g['PF'], g['Vf'], g['Ff'], g['Nf']
     ctx, com = g['ctx'], np.asarray(g['com'], float)
     V = np.concatenate([g['ctxV'], PV]); F = np.concatenate([g['ctxF'], np.asarray(PF, np.int64) + len(g['ctxV'])])
-    reach = CR.Reach(V, F, PV, hand=hand, arm=arm)
+    reach = CR.Reach(V, F, PV, hand=hand, arm=arm, device=device)
     cf = CR.chord_field(Vf, Ff, Nf, reach, friction_deg=SC.FRICTION_DEG)
     P, Q, ok = cf['P'], cf['Q'], cf['ok']
     t_ = cf['terms']

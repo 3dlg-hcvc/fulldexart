@@ -441,6 +441,12 @@ class HandPromptedGenerator:
         if budget_split not in ("length", "remaining"):
             raise ValueError(f"budget_split must be 'length' or 'remaining', not {budget_split!r}")
 
+        def sampler_counts():
+            counts = dict(unreachable=0, reach=0, draw_batches=0, retry_batches=0, candidate_draws=0)
+            if collide is not None:
+                counts["collide_left"] = 0
+            return counts
+
         def run(o_, sel=None):
             """The decoder alone over the segment; sel (long): only those windows (rejection redraws)."""
             Ws, A_, B_, C_ = W, A, Bk, C
@@ -451,7 +457,7 @@ class HandPromptedGenerator:
             gen_ = {"h": torch.zeros(Ws, F, 1, device=dev), "tilt": torch.zeros(Ws, F, 2, device=dev), "rot": torch.zeros(Ws, F, 21, 3, device=dev),
                     "pos": torch.zeros(Ws, F, 2, device=dev), "head": torch.zeros(Ws, F, device=dev)}
             fr_ = lambda i: {k: v[:, i] for k, v in gen_.items()}  # noqa: E731
-            stats_ = {"unreachable": 0, "reach": 0, **({"collide_left": 0} if collide is not None else {})}
+            stats_ = sampler_counts()
             for k_, s0 in enumerate(starts):
                 e0 = min(s0 + Wm, F)
                 frac = (e0 - s0 - 1) / max(F - 1, 1)
@@ -612,7 +618,7 @@ class HandPromptedGenerator:
                     bp = bp & ~(sel(ob_["pelvis_on"]) | sel(ob_["pelvis_xy_on"]))
                     ba = ba & ~sel(ob_["end_on"])[..., 2:4]
                 return (bp | ba.any(-1)).float().sum(1)
-            stats = {"unreachable": 0, "reach": 0, **({"collide_left": 0} if collide is not None else {})}
+            stats = sampler_counts()
 
             def ppts(pl_):
                 """A window's plan -> pelvis (W,n,2), ankles (W,n,2,3)."""

@@ -15,6 +15,7 @@ import trimesh
 from scipy.spatial.transform import Rotation as Rot
 
 from fulldexart.scene import joint_grasp_optimizer as J
+from fulldexart.scene.native_smplx_hand import placement_forward
 from fulldexart.grasp_synthesis import placement_comfort as SF
 from fulldexart.grasp_synthesis.placement_energy import seat_energy, seat_energy_terms, wrist_surprisal
 
@@ -94,7 +95,7 @@ def opposition_patches_of(src, device):
     None for a grasp without one; term._patch_geometry(V, term.faces, group.faces) gives the patch normals and centres
     of any hand vertices, differentiably."""
     with torch.no_grad():
-        V, _ = J.K.mano_forward(src['hand'], device)
+        V, _ = placement_forward(src['hand'], device)
     g = src['grasp']; rh = bool(src['hand']['is_rhand'])
     labelled = J.K.contact_faces_for_hand(g.get('contact_groups'), is_rhand=rh, device=device)
     fr = J.K.mano_faces({'is_rhand': True}, device)
@@ -132,8 +133,11 @@ def close_on_chord(src, length, device, steps=CLOSE_STEPS):
     th0 = torch.as_tensor(np.asarray(hand['hand_pose'], np.float32).reshape(45), device=device)
     th = th0.clone().requires_grad_(True)
 
+    from fulldexart.scene.native_smplx_hand import finger_vertices
+    vertices = finger_vertices(hand, device, J.K.mano_forward)
+
     def geo(theta):
-        V, _ = J.K.mano_forward(dict(hand, hand_pose=theta), device)
+        V = vertices(theta)
         n, c = J.OPPX.OppositionPreservationTerm._patch_geometry(V, faces, group.faces)
         return V, n, c
     with torch.no_grad():
@@ -219,21 +223,23 @@ def place_on_vector(src, V, cA, cB, wrist, a, b, sense, d_ref, roll_deg, device,
     return (params, R, t) if return_rt else params           # the placed hand's vertices are exactly R @ V + t
 
 
-def quick_metrics(params, d_free, part, field, exclusion, comfort, side, pins, device, close_fn=None, gate='hand_first'):
+def quick_metrics(params, d_free, part, field, exclusion, comfort, side, pins, device, close_fn=None, gate='hand_first', *, return_vertices=False):
     """The cheap pass over every placement (GPU field queries on the hand's vertices): part penetration and non-target
     clearance after the same slide-out along the free direction finish_row uses, the painted pads' mean gap to the part,
     and the wrist's comfort percentile at the stance (the hand's pose and orientation relative to the body). The slide-out
     clears part penetration; under gate 'field' also the field's penetration of the other parts."""
     with torch.no_grad():
-        Vt, Jt = J.K.mano_forward(params, device)
+        Vt, Jt = placement_forward(params, device)
         if close_fn is not None:                         # penetration / clearance of the closed hand
-            Vt = J.K.mano_forward(close_fn(params), device)[0]
+            Vt = placement_forward(close_fn(params), device)[0]
         d = torch.tensor(np.asarray(d_free, float), dtype=torch.float32, device=device)
         best = None
         for mm in SLIDES_MM:
             Vs = Vt + mm * 1e-3 * d
             pen = float(torch.relu(-field.signed_distance(Vs)).max()) * 1000
-            nt = float(exclusion.field.signed_distance(Vs).min()) * 1000 if exclusion.field is not None else 99.
+            nt = 99.
+            if gate == 'field' and exclusion.field is not None:
+                nt = float(exclusion.field.signed_distance(Vs).min()) * 1000
             viol = max(0., pen - 2.)                     # the other parts: the hand-first measure (quick_key)
             if gate == 'field':
                 viol += max(0., -SF.NON_TARGET_TOL_MM - nt)
@@ -241,13 +247,17 @@ def quick_metrics(params, d_free, part, field, exclusion, comfort, side, pins, d
                 best = (viol, mm, pen, nt)
             if pen <= 2. and (gate != 'field' or nt >= -SF.NON_TARGET_TOL_MM):
                 break
-    _viol, mm, pen, nt = best
+        _viol, mm, pen, nt = best
+        # The hand-first rule uses only penetration to choose the slide.
+        if gate != 'field' and exclusion.field is not None:
+            nt = float(exclusion.field.signed_distance(Vt + mm * 1e-3 * d).min()) * 1000
     shift = mm * 1e-3 * np.asarray(d_free, float)
     V = Vt.detach().cpu().numpy().astype(float) + shift
     gap = trimesh.proximity.closest_point(part, V[pins])[1] * 1000
     c = comfort(Jt.detach().cpu().numpy().reshape(-1, 3) + shift, side) if comfort is not None else None
-    return dict(penetration_max_mm=round(pen, 2), non_target_clearance_min_mm=round(nt, 2), pads_gap_mean_mm=round(float(gap.mean()), 2),
+    metrics = dict(penetration_max_mm=round(pen, 2), non_target_clearance_min_mm=round(nt, 2), pads_gap_mean_mm=round(float(gap.mean()), 2),
                 slide_mm=mm, comfort_pct=c)
+    return (metrics, V) if return_vertices else metrics
 
 
 def quick_key(q, chord_e, gate='hand_first'):

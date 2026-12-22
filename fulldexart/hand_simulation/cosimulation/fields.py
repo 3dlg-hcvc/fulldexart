@@ -31,8 +31,11 @@ class _FieldMin:
             d[idx], g[idx] = (d1[use], g1[use])
         return (d, g)
 
-    def query_t(self, x):
-        d, g = self.far.query_t(x)
+    def distance_t(self, x):
+        return self.query_t(x, distance_only=True)[0]
+
+    def query_t(self, x, *, distance_only=False):
+        d, g = self.far.query_t(x, distance_only=distance_only)
         d = d + self.bias
         key = (x.device, x.dtype)
         if getattr(self, '_tc', (None,))[0] != key:
@@ -42,9 +45,9 @@ class _FieldMin:
                 torch.as_tensor(self.hi, dtype=x.dtype, device=x.device),
             )
         lo, hi = (self._tc[1], self._tc[2])
-        d1, g1 = self.fine.query_t(x)
+        d1, g1 = self.fine.query_t(x, distance_only=distance_only)
         use = ((x >= lo) & (x <= hi)).all(1) & (d1 < d)
-        return (torch.where(use, d1, d), torch.where(use[:, None], g1, g))
+        return (torch.where(use, d1, d), None if distance_only else torch.where(use[:, None], g1, g))
 
 
 class _FixedBody:

@@ -43,14 +43,18 @@ class Columns:
 
         (self.name, self.pitch) = (name, float(pitch))
         triangles = np.asarray(V, np.float64)[np.asarray(F, np.int64)]
-        points = np.concatenate([_triangle_surface_samples(triangles, pitch * 0.5), triangles.reshape(-1, 3)])
+        # The sampler already includes the vertices of every triangle.
+        points = _triangle_surface_samples(triangles, pitch * 0.5)
         self.lo = points.min(0) - pitch
-        cells = np.floor((points - self.lo) / pitch).astype(int)
-        shape = (cells[:, 0].max() + 2, cells[:, 2].max() + 2)
+        i = np.floor((points[:, 0] - self.lo[0]) / pitch).astype(int)
+        k = np.floor((points[:, 2] - self.lo[2]) / pitch).astype(int)
+        shape = (i.max() + 2, k.max() + 2)
+        cells = i * shape[1] + k
         (ymin, ymax) = (np.full(shape, np.inf), np.full(shape, -np.inf))
-        np.minimum.at(ymin, (cells[:, 0], cells[:, 2]), points[:, 1])
-        np.maximum.at(ymax, (cells[:, 0], cells[:, 2]), points[:, 1])
-        self.occ = np.isfinite(ymin)
+        if not base_fill:
+            np.minimum.at(ymin.ravel(), cells, points[:, 1])
+        np.maximum.at(ymax.ravel(), cells, points[:, 1])
+        self.occ = np.isfinite(ymax)
         if base_fill:
             holes = ndimage.binary_fill_holes(self.occ) & ~self.occ
             if holes.any():  # as high as the nearest column of the surface
@@ -91,6 +95,11 @@ class Columns:
     def inside_grid(self, xs, zs, ys):
         """inside() at every (xs[i], ys[k], zs[j]), as an array (i, j, k)."""
         out = np.zeros((len(xs), len(zs), len(ys)), bool)
+        self.add_to_grid(out, xs, zs, ys)
+        return out
+
+    def add_to_grid(self, out, xs, zs, ys):
+        """Union the covered columns directly into an existing occupancy grid."""
         i = np.floor((xs - self.lo[0]) / self.pitch).astype(int)
         k = np.floor((zs - self.lo[2]) / self.pitch).astype(int)
         (on_x, on_z) = ((i >= 0) & (i < self.occ.shape[0]), (k >= 0) & (k < self.occ.shape[1]))
@@ -98,8 +107,9 @@ class Columns:
             column = np.ix_(i[on_x], k[on_z])
             (occ, bottom, top) = (a[column][:, :, None] for a in (self.occ, self.ymin, self.ymax))
             y = np.asarray(ys)[None, None, :]
-            out[np.ix_(on_x, on_z, np.ones(len(ys), bool))] = occ & (y >= bottom) & (y <= top)
-        return out
+            if occ.any():
+                rows = np.ix_(on_x, on_z)
+                out[rows] |= occ & (y >= bottom) & (y <= top)
 
 
 def _room(E) -> list:
@@ -173,44 +183,70 @@ def _episode_solids(E, lo, hi, pitch, states, parts_only, leg_fill):
     for pid, (v, f) in _keep(("parts", str(E)), lambda: load_object(E / "stage3")["part_world"]).items():
         if int(pid) >= 10000:
             continue
-        (v, f, name) = (points_to_solver(E, v), np.asarray(f), f"object:{pid}")
-        if int(pid) in moving:
-            f = np.concatenate([f + k * len(v) for k in range(len(states))])
-            v = np.concatenate([v @ T[:3, :3].T + T[:3, 3] for T in states])
-            name += "@moved"
-        solid = Columns(v, f, name, pitch)
-        if leg_fill is not None:
-            (margin, floor) = (float(x) for x in leg_fill)
-            hangs = solid.occ & (solid.ymin - floor < margin) & (solid.ymin > floor + 1e-3)
-            solid.ymin = np.where(hangs, floor, solid.ymin)
-        out.append(solid)
+        # Object columns are independent of the room query box. Only parts
+        # affected by the articulation depend on the requested transforms.
+        transforms = states if int(pid) in moving else ()
+        key = ("object_columns", str(E), pid, float(pitch), leg_fill, tuple(map(_bytes, transforms)))
+        out.append(_keep(key, lambda: _part_columns(points_to_solver(E, v), np.asarray(f), pid,
+                                                   pitch, transforms, leg_fill)))
     return out
 
 
-def _grid(solids, lo_z, shape, pitch, floor) -> tuple:
-    """The signed distance (m, negative inside) to the union of solids on a z-up grid of `shape` voxels from the corner lo_z, and the number
-    of voxels inside. The last GRIDS_KEPT grids are kept."""
+def _part_columns(v, f, pid, pitch, states, leg_fill):
+    name = f"object:{pid}"
+    if states:
+        f = np.concatenate([f + k * len(v) for k in range(len(states))])
+        v = np.concatenate([v @ T[:3, :3].T + T[:3, 3] for T in states])
+        name += "@moved"
+    solid = Columns(v, f, name, pitch)
+    if leg_fill is not None:
+        (margin, floor) = (float(x) for x in leg_fill)
+        hangs = solid.occ & (solid.ymin - floor < margin) & (solid.ymin > floor + 1e-3)
+        solid.ymin = np.where(hangs, floor, solid.ymin)
+    return solid
+
+
+def _signed_distances(occ, pitch, device):
+    """Distance to the opposite occupancy class, measured from the half-cell boundary."""
     from scipy import ndimage
 
+    if not occ.any():
+        return np.full(occ.shape, EMPTY_M, np.float32)
+    if str(device).startswith("cuda") and occ.size >= 1_000_000 and not occ.all():
+        from fulldexart.scene.grid_distance import distance_to
+
+        outside = distance_to(occ, pitch, device, half_cell=True)
+        if outside is not None:
+            inside = distance_to(~occ, pitch, device, half_cell=True)
+            if inside is not None:
+                return np.where(occ, -inside, outside)
+    out_d = ndimage.distance_transform_edt(~occ) * pitch
+    in_d = ndimage.distance_transform_edt(occ) * pitch
+    return np.where(occ, -in_d + 0.5 * pitch, out_d - 0.5 * pitch).astype(np.float32)
+
+
+def _build_grid(solids, lo_z, shape, pitch, floor, device):
+    (x, y, z) = (lo_z[k] + pitch * (np.arange(shape[k]) + 0.5) for k in range(3))
+    occ = np.zeros(shape, bool)
+    for solid in solids:
+        solid.add_to_grid(occ, x, -y, z + floor)
+    return _signed_distances(occ, pitch, device), int(occ.sum())
+
+
+def _grid(solids, lo_z, shape, pitch, floor, device="cpu") -> tuple:
+    """The signed distance (m, negative inside) to the union of solids on a z-up grid of `shape` voxels from the corner lo_z, and the number
+    of voxels inside. The last GRIDS_KEPT grids are kept."""
     shape = tuple(int(n) for n in shape)
     key = (tuple(id(c) for c in solids), _bytes(lo_z), shape, float(pitch), float(floor))
     if key in _GRIDS:
         return _GRIDS[key][1:]
-    (x, y, z) = (lo_z[k] + pitch * (np.arange(shape[k]) + 0.5) for k in range(3))
-    occ = np.zeros(shape, bool)
-    for solid in solids:
-        occ |= solid.inside_grid(x, -y, z + floor)
-    if occ.any():
-        (out_d, in_d) = (ndimage.distance_transform_edt(~occ) * pitch, ndimage.distance_transform_edt(occ) * pitch)
-        sdf = np.where(occ, -in_d + 0.5 * pitch, out_d - 0.5 * pitch).astype(np.float32)
-    else:
-        sdf = np.full(shape, EMPTY_M, np.float32)
+    sdf, count = _build_grid(solids, lo_z, shape, pitch, floor, device)
     if len(_GRIDS) >= GRIDS_KEPT:
         _GRIDS.pop(next(iter(_GRIDS)))
     _GRIDS[key] = (
         list(solids),
         sdf,
-        int(occ.sum()),
+        count,
     )  # the solids are kept with their grid, so that no other object takes their id
     return _GRIDS[key][1:]
 
@@ -219,7 +255,7 @@ class SceneSDF:
     """The signed distance (m, negative inside) to the union of solids in the box lo_y..hi_y (solver frame), from a grid of `pitch` with
     linear interpolation; differentiable. `occupied`: the number of voxels inside."""
 
-    def __init__(self, solids, floor, lo_y, hi_y, pitch=PITCH_M, device="cpu"):
+    def __init__(self, solids, floor, lo_y, hi_y, pitch=PITCH_M, device="cpu", *, build_device=None):
         import torch
 
         corners = np.array(
@@ -227,7 +263,8 @@ class SceneSDF:
         )
         self.lo = corners.min(0)
         self.shape = tuple(int(math.ceil(v)) for v in (corners.max(0) - self.lo) / pitch)
-        (sdf, self.occupied) = _grid(solids, self.lo, self.shape, pitch, floor)
+        # The distance transform may run on CUDA even for CPU query points.
+        sdf, self.occupied = _grid(solids, self.lo, self.shape, pitch, floor, build_device or device)
         self.grid = torch.tensor(np.ascontiguousarray(sdf.transpose(2, 1, 0))[None, None], device=device)
         (self.pitch, self.floor) = (pitch, float(floor))
         self.lo_t = torch.tensor(self.lo, dtype=torch.float32, device=device)
@@ -237,7 +274,8 @@ class SceneSDF:
         """The distance at points (N, 3) of the solver frame."""
         import torch
 
-        z_up = torch.stack([P[:, 0], -P[:, 2], P[:, 1] - self.floor], -1)
+        x, y, z = P.unbind(-1)
+        z_up = torch.stack([x, -z, y - self.floor], -1)
         at = 2 * (z_up - self.lo_t) / self.ext - 1
         return torch.nn.functional.grid_sample(
             self.grid, at.view(1, 1, 1, -1, 3).float(), mode="bilinear", padding_mode="border", align_corners=False

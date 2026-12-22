@@ -20,35 +20,6 @@ _SDF_CACHE = []
 _SDF_CACHE_MAX = 24
 
 
-def _grid_fast(solids, lo_z, shape, floor):
-    from scipy import ndimage
-
-    ax = [lo_z[k] + 0.02 * (np.arange(shape[k]) + 0.5) for k in range(3)]
-    (px, py, pz) = (ax[0], ax[2] + floor, -ax[1])
-    occ = np.zeros(shape, bool)
-    for col in solids:
-        ix = np.floor((px - col.lo[0]) / col.pitch).astype(int)
-        iz = np.floor((pz - col.lo[2]) / col.pitch).astype(int)
-        okx = (ix >= 0) & (ix < col.occ.shape[0])
-        okz = (iz >= 0) & (iz < col.occ.shape[1])
-        if not okx.any() or not okz.any():
-            continue
-        (a_, b_) = (np.nonzero(okx)[0], np.nonzero(okz)[0])
-        (i_, k_) = (ix[a_][:, None], iz[b_][None, :])
-        oc = col.occ[i_, k_]
-        if not oc.any():
-            continue
-        y = py[None, None, :]
-        ins = oc[..., None] & (y >= col.ymin[i_, k_][..., None]) & (y <= col.ymax[i_, k_][..., None])
-        sub = occ[a_[:, None], b_[None, :], :]
-        occ[a_[:, None], b_[None, :], :] = sub | ins
-    if not occ.any():
-        return (np.full(shape, 10.0, np.float32), 0)
-    out_d = ndimage.distance_transform_edt(~occ) * 0.02
-    in_d = ndimage.distance_transform_edt(occ) * 0.02
-    return (np.where(occ, -in_d + 0.01, out_d - 0.01).astype(np.float32), int(occ.sum()))
-
-
 def _sdf_key(solids, floor, lo_y, hi_y, device):
     return (
         tuple((id(c) for c in solids)),
@@ -67,12 +38,14 @@ def _sdf_cached(key, solids):
     return None
 
 
-def _sdf_host(solids, floor, lo_y, hi_y):
+def _sdf_host(solids, floor, lo_y, hi_y, device):
+    from fulldexart.scene.scene_occupancy import _build_grid
+
     c = np.array([[x, y, z] for x in (lo_y[0], hi_y[0]) for y in (lo_y[1], hi_y[1]) for z in (lo_y[2], hi_y[2])])
     cz = np.stack([c[:, 0], -c[:, 2], c[:, 1] - floor], 1)
     lo = cz.min(0)
     shape = tuple((int(math.ceil(v)) for v in (cz.max(0) - lo) / 0.02))
-    (sdf, occupied) = _grid_fast(solids, lo, shape, floor)
+    (sdf, occupied) = _build_grid(solids, lo, shape, 0.02, floor, device)
     return (lo, shape, sdf, occupied)
 
 
@@ -104,9 +77,9 @@ def scene_sdfs(lists, floor, lo_y, hi_y, device="cpu"):
             from concurrent.futures import ThreadPoolExecutor
 
             with ThreadPoolExecutor(min(n_th, len(items))) as ex:
-                hosts = list(ex.map(lambda kv: _sdf_host(kv[1], floor, lo_y, hi_y), items))
+                hosts = list(ex.map(lambda kv: _sdf_host(kv[1], floor, lo_y, hi_y, device), items))
         else:
-            hosts = [_sdf_host(L, floor, lo_y, hi_y) for (_, L) in items]
+            hosts = [_sdf_host(L, floor, lo_y, hi_y, device) for (_, L) in items]
         for (k_, L), host in zip(items, hosts):
             _SDF_CACHE.append((k_, list(L), _sdf_object(host, floor, device)))
         del _SDF_CACHE[:-_SDF_CACHE_MAX]
@@ -114,7 +87,7 @@ def scene_sdfs(lists, floor, lo_y, hi_y, device="cpu"):
 
 
 class _LeanSMPLX:
-    def __init__(self, model, betas, left_hand_pose, right_hand_pose):
+    def __init__(self, model, betas, left_hand_pose, right_hand_pose, *, ordered=False, vertex_ids=None):
         import torch.nn.functional as F
         from smplx.lbs import blend_shapes, vertices2joints
 
@@ -128,6 +101,24 @@ class _LeanSMPLX:
         (self.lh, self.rh) = (left_hand_pose.expand(n, -1), right_hand_pose.expand(n, -1))
         par = model.parents
         self.par = [int(x) for x in (par.tolist() if torch.is_tensor(par) else par)]
+        self.ordered = ordered
+        if not ordered:
+            # All joints at a given depth depend only on the preceding level.
+            # Build the gathers once, outside the optimizer and CUDA graph capture.
+            levels = [[0]]
+            depths = [0]
+            for joint, parent in enumerate(self.par[1:], 1):
+                depth = depths[parent] + 1
+                depths.append(depth)
+                if depth == len(levels):
+                    levels.append([])
+                levels[depth].append(joint)
+            index = lambda ids: torch.tensor(ids, dtype=torch.long, device=dev)
+            self.levels = [
+                (index(curr), index([prev.index(self.par[j]) for j in curr]))
+                for prev, curr in zip(levels, levels[1:])
+            ]
+            self.joint_order = index(np.argsort([j for level in levels for j in level]))
         with torch.no_grad():
             betas_n = betas.expand(n, -1)
             shape_components = torch.cat([betas_n, g("expression")], dim=-1)
@@ -139,12 +130,20 @@ class _LeanSMPLX:
             rel_joints[:, 1:] -= joints[:, torch.as_tensor(self.par[1:], dtype=torch.long, device=dev)]
             (self.v_shaped, self.rel_joints) = (v_shaped, rel_joints)
             self.joints_homogen = F.pad(joints, [0, 0, 0, 1])
+            self.posedirs, self.weights = model.posedirs, model.lbs_weights
+            if vertex_ids is not None:
+                # Shape and joints use the full mesh. Only pose offsets and
+                # skinning are separable by vertex, as in pose_refinement.
+                cols = (3 * vertex_ids[:, None] + torch.arange(3, device=dev)).reshape(-1)
+                self.v_shaped = v_shaped[:, vertex_ids]
+                self.posedirs = model.posedirs[:, cols]
+                self.weights = model.lbs_weights[vertex_ids]
             self.ident = torch.eye(3, dtype=dtype, device=dev)
             n_rest = int(model.vertex_joint_selector.extra_joints_idxs.numel()) + int(model.lmk_faces_idx.numel())
             self.rest_rows = torch.zeros(n, n_rest, 3, dtype=dtype, device=dev)
         self.nj = int(model.J_regressor.shape[0])
 
-    def __call__(self, body_pose, global_orient, transl):
+    def __call__(self, body_pose, global_orient, transl, *, hands=None):
         from smplx.lbs import batch_rodrigues, transform_mat
 
         (F, m, n) = (self.F, self.model, self.n)
@@ -153,6 +152,7 @@ class _LeanSMPLX:
             global_orient.reshape(n, 3),
             transl.reshape(n, 3),
         )
+        left, right = (self.lh, self.rh) if hands is None else hands
         full_pose = torch.cat(
             [
                 global_orient.reshape(-1, 1, 3),
@@ -160,26 +160,37 @@ class _LeanSMPLX:
                 self.jaw.reshape(-1, 1, 3),
                 self.leye.reshape(-1, 1, 3),
                 self.reye.reshape(-1, 1, 3),
-                self.lh.reshape(-1, 15, 3),
-                self.rh.reshape(-1, 15, 3),
+                left.reshape(-1, 15, 3),
+                right.reshape(-1, 15, 3),
             ],
             dim=1,
         ).reshape(-1, 165)
         full_pose += m.pose_mean
         rot_mats = batch_rodrigues(full_pose.view(-1, 3)).view([n, -1, 3, 3])
         pose_feature = (rot_mats[:, 1:, :, :] - self.ident).view([n, -1])
-        pose_offsets = torch.matmul(pose_feature, m.posedirs).view(n, -1, 3)
+        pose_offsets = torch.matmul(pose_feature, self.posedirs).view(n, -1, 3)
         v_posed = pose_offsets + self.v_shaped
         transforms_mat = transform_mat(rot_mats.reshape(-1, 3, 3), self.rel_joints.reshape(-1, 3, 1)).reshape(
             -1, self.nj, 4, 4
         )
-        chain = [transforms_mat[:, 0]]
-        for i in range(1, len(self.par)):
-            chain.append(torch.matmul(chain[self.par[i]], transforms_mat[:, i]))
-        transforms = torch.stack(chain, dim=1)
+        if self.ordered:
+            # Trajectory IK is sensitive to the accumulation order of gradients
+            # from siblings. Match smplx.lbs.batch_rigid_transform there.
+            # Each local transform is consumed exactly once. Unbinding joins
+            # their gradients without scattering each into a full joint array.
+            local = transforms_mat.unbind(1)
+            chain = [local[0]]
+            for i, parent in enumerate(self.par[1:], 1):
+                chain.append(torch.matmul(chain[parent], local[i]))
+            transforms = torch.stack(chain, dim=1)
+        else:
+            chain = [transforms_mat[:, :1]]
+            for joints, parents in self.levels:
+                chain.append(torch.matmul(chain[-1].index_select(1, parents), transforms_mat.index_select(1, joints)))
+            transforms = torch.cat(chain, dim=1).index_select(1, self.joint_order)
         posed_joints = transforms[:, :, :3, 3]
         rel_transforms = transforms - F.pad(torch.matmul(transforms, self.joints_homogen), [3, 0, 0, 0, 0, 0, 0, 0])
-        W = m.lbs_weights.unsqueeze(dim=0).expand([n, -1, -1])
+        W = self.weights.unsqueeze(dim=0).expand([n, -1, -1])
         T = torch.matmul(W, rel_transforms.view(n, self.nj, 16)).view(n, -1, 4, 4)
         homogen_coord = torch.ones([n, v_posed.shape[1], 1], dtype=v_posed.dtype, device=v_posed.device)
         v_posed_homo = torch.cat([v_posed, homogen_coord], dim=2)
@@ -346,24 +357,6 @@ class _PriorEnergy:
         (tok, lj) = self.to_tokens(h, t, bp)
         n = self.net_block_nll(tok, self.p.context(ctx, None))
         return (n + self.std_logdet + lj).sum(-1)
-
-
-def _self_pen_kept(sc, vertices, keep):
-    dp = sc._directed_penetration
-    parts = [nm for nm in sc.surface_faces if any((nm in sc.pairs[i] for i in keep))]
-    surfaces = {nm: sc._surface(vertices, nm) for nm in parts}
-    out = []
-    for i in keep:
-        (a, b) = sc.pairs[i]
-        (left, left_normal) = surfaces[a]
-        (right, right_normal) = surfaces[b]
-        out.append(
-            torch.cat(
-                (dp(left, right, right_normal, sc.penetration_band), dp(right, left, left_normal, sc.penetration_band)),
-                dim=-1,
-            )
-        )
-    return torch.stack(out, dim=1)
 
 
 def _same(a, b):
@@ -722,7 +715,7 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
         go_s = quat_to_rotvec(quat_mul(qy, rotvec_to_quat(go_s0)))
         return (torch.cat([go_g, go_s]), torch.cat([tl_g, tl_s]), torch.cat([g_, bp_s]))
 
-    def terms_ref():
+    def terms_ref(*, report=False):
         (go, tl, pose) = assemble()
         o = e.body_geometry(pose.reshape(N, 63), go, tl, prep, return_verts=True)
         (V, J) = (o.vertices, o.joints)
@@ -977,9 +970,13 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
                 t["centre_offset_cm"] = off_ * 100
         else:
             t["centre"] = torch.zeros(N, device=dev)
+        if report:
+            return t, V, J, sole, sd_k
         return (t, V, J, sole)
 
-    lean = _LeanSMPLX(e.model, e.betas, prep["left_hand_pose"], prep["right_hand_pose"])
+    lean = _LeanSMPLX(
+        e.model, e.betas, prep["left_hand_pose"], prep["right_hand_pose"], ordered=e.deterministic
+    )
     penergy = _PriorEnergy(prior, dev)
     LI = lambda x_: torch.as_tensor(list(x_), dtype=torch.long, device=dev)
     idx02 = LI([0, 2])
@@ -1007,7 +1004,7 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
     if centre is not None and w_centre > 0:
         (cpt_c, clat_c) = (T(centre["point"]), T(centre["lat"]))
     eye3 = torch.eye(3, device=dev)
-    hpb = {"K": 0, "buf": None, "anc": torch.zeros(N, 2, device=dev), "on": [False] * N}
+    hpb = {"K": 0, "buf": None, "anc": torch.zeros(N, 2, device=dev)}
 
     def hp_upload():
         Ks = [len(h_) for h_ in hp if h_ is not None]
@@ -1023,11 +1020,10 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
             if hp[k] is not None:
                 host[k, : len(hp[k])] = np.asarray(hp[k], np.float32)
         hpb["buf"].copy_(torch.from_numpy(host))
-        hpb["on"] = [h_ is not None for h_ in hp]
         for k in range(N):
             if hp_anchor[k] is not None:
                 hpb["anc"][k].copy_(hp_anchor[k])
-        return (tuple(hpb["on"]), tuple((a_ is not None for a_ in hp_anchor)), Kp)
+        return Kp
 
     rs = {"self": torch.zeros((), device=dev), "scene": torch.zeros((), device=dev)}
 
@@ -1065,7 +1061,10 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
             tr = (Gn[:, wj].transpose(-1, -2) @ wR_e).diagonal(dim1=-2, dim2=-1).sum(-1)
             t["wrist_rot_deg"] = torch.rad2deg(torch.arccos(((tr - 1) / 2).clamp(-1, 1)))
         keep = not_hand[None] & (V[..., 1] - e.floor >= 0.08)
-        sd = torch.cat([sdfs[p](V[p * B : (p + 1) * B].reshape(-1, 3)).view(B, -1) for p in range(P_)])
+        # A single split joins gradients once, avoiding a full-body zero
+        # buffer per pose in the backward pass of independent slices.
+        by_pose = V.split(B)
+        sd = torch.cat([sdfs[p](by_pose[p].reshape(-1, 3)).view(B, -1) for p in range(P_)])
         sd_k = torch.where(keep, sd, torch.full_like(sd, 1.0))
         with torch.no_grad():
             touch = (sd_k < contact_m) & trunk[None] & is_grasp[:, None]
@@ -1073,8 +1072,9 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
         t["scene"] = (torch.relu(margin - sd_k) * 100).pow(2).sum(-1) / 100
         if has_sweep:
             (sw_rows, swm_rows) = ([], [])
+            sweep_poses = V.split(B)
             for p, s_ in enumerate(sweep_sdfs):
-                Vp = V[p * B : (p + 1) * B]
+                Vp = sweep_poses[p]
                 if s_ is None:
                     sw_rows.append(torch.zeros(B, device=dev))
                     swm_rows.append(torch.zeros(B, device=dev))
@@ -1107,18 +1107,14 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
         else:
             t["step"] = torch.zeros(N, device=dev)
         c = com_of(J[:, :22])
-        bal = []
-        (buf, anc) = (hpb["buf"], hpb["anc"])
-        for k in range(N):
-            if not hpb["on"][k]:
-                bal.append(torch.zeros((), device=dev))
-            else:
-                hpt = buf[k]
-                ck = c[k, idx02]
-                if hp_anchor[k] is not None:
-                    ck = ck - sole[k][:, idx02].mean(0) + anc[k]
-                bal.append(torch.relu((hpt[:, :2] @ ck + hpt[:, 2]).max()) * 100)
-        t["balance_cm"] = torch.stack(bal)
+        # hp_upload pads absent halfplanes with a large negative offset.
+        # One batched product replaces a matvec and backward pass per pose.
+        buf, anc = hpb["buf"], hpb["anc"]
+        ck = c[:, idx02]
+        if feet_relative_balance:
+            ck = ck - sole[:, :, idx02].mean(1) + anc
+        distances = torch.bmm(buf[:, :, :2], ck.unsqueeze(-1)).squeeze(-1) + buf[:, :, 2]
+        t["balance_cm"] = torch.relu(distances.amax(1)) * 100
         t["hyper"] = torch.relu(-sgn * pose[:G, el, 1] - math.radians(5.0)).pow(2)
         if w_effort > 0:
             (t["effort"], tau_) = standing_effort(J)
@@ -1190,7 +1186,7 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
             t["dev"] = (pose[:G] - bp0_g).pow(2).sum((-1, -2))
             t["hang"] = torch.zeros(G, device=dev)
         if sc_self is not None:
-            dp_ = _self_pen_kept(sc_self, V[:G], self_keep) * 100
+            dp_ = sc_self.penetration_depths(V[:G], self_keep) * 100
             t["self"] = dp_.topk(min(8, dp_.shape[-1]), dim=-1).values.pow(2).mean(-1).sum(-1)
             with torch.no_grad():
                 t["self_cm"] = dp_.amax((-1, -2))
@@ -1585,18 +1581,21 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
                 p_.copy_(bp_)
             (t, V, J, sole) = terms_ref()
             rebuild_polygons_ref(t, V, sole)
-        (t, V, J, sole) = terms_ref()
+        t, V, J, sole, signed = terms_ref(report=True)
         (go, tl, pose) = assemble()
         obj_row = objective_rows(t, 1.0, 0.0).cpu().numpy()
     prior.to("cpu")
+    # Reuse the final masked scene distances and transfer each field once,
+    # avoiding a second grid query and per-scalar synchronizations per start.
     lab = dom.cpu().numpy()
+    depths = np.maximum(-signed.cpu().numpy().astype(np.float64), 0.0)
+    t["contact"] = t["contact"].sum(1)
+    t = {name: value.cpu().numpy() for name, value in t.items()}
+    V, J, go, tl, pose = (value.detach().cpu().numpy() for value in (V, J, go, tl, pose))
     per = []
     for k in range(N):
         (p, b) = divmod(k, B)
-        Vn = V[k].cpu().numpy().astype(np.float64)
-        keep = (not_hand & (V[k][:, 1] - e.floor >= 0.08)).cpu().numpy()
-        depth = sdfs[p].depth(Vn)
-        depth[~keep] = 0.0
+        depth = depths[k]
         parts = {}
         for g_, js in (
             ("head", [12, 15, 22, 23, 24]),
@@ -1611,20 +1610,20 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
                 parts[g_] = round(100 * float(depth[m].max()), 1)
         src = allinit[k]
         st = dict(
-            global_orient=go[k].cpu().numpy().astype(np.float32),
-            transl=tl[k].cpu().numpy().astype(np.float32),
-            body_pose=pose[k].cpu().numpy().reshape(63).astype(np.float32),
+            global_orient=go[k].astype(np.float32),
+            transl=tl[k].astype(np.float32),
+            body_pose=pose[k].reshape(63).astype(np.float32),
             left_hand_pose=np.asarray(src["left_hand_pose"], np.float32).reshape(45),
             right_hand_pose=np.asarray(src["right_hand_pose"], np.float32).reshape(45),
-            smplx_vertices=Vn.astype(np.float32),
-            smplx_joints=J[k].cpu().numpy().astype(np.float32),
+            smplx_vertices=V[k].astype(np.float32),
+            smplx_joints=J[k].astype(np.float32),
         )
         sc = dict(
             pose=groups[p]["name"],
             start=b,
             depth_max_cm=round(100 * float(depth.max()), 2),
             parts_cm=parts,
-            contact_support_points=int(t["contact"][k].sum()),
+            contact_support_points=int(t["contact"][k]),
             feet_spread_cm=round(float(t["feet_cm"][k]), 2),
             prior_nll=round(float(t["prior"][k]), 2),
             balance_cm=round(float(t["balance_cm"][k]), 2),

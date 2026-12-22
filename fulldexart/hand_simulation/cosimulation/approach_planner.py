@@ -112,6 +112,26 @@ class ApproachPlanner:
         self.K = int(ctx['K'])
         self._goal_floor = None
 
+    def _trajectory_replay(self, trajectory, inputs, iters):
+        """Capture the fixed-shape trajectory and its derivative once per planning window."""
+        dev = self.dev
+        if dev.type != 'cuda' or iters < 64:
+            return trajectory
+        # Third-party fields may use host reads or variable-size queries.
+        from fulldexart.hand_simulation.cosimulation.fields import _FieldMin, _HoldApproach
+        if not isinstance(self.ctx['part_field'], (obstacles.GridSDF, _FieldMin, _HoldApproach)):
+            return trajectory
+        with torch.cuda.device(dev):
+            if torch.cuda.is_current_stream_capturing():
+                return trajectory
+            sample = tuple(x.detach().clone().requires_grad_() for x in inputs)
+            try:
+                return torch.cuda.make_graphed_callables(trajectory, sample, num_warmup_iters=2)
+            except RuntimeError as exc:
+                if self.verbose:
+                    print(f'Trajectory running eagerly ({str(exc).splitlines()[0]})', flush=True)
+                return trajectory
+
     def _nodes(self, idx_skin=None, idx_bone=None):
         c = self.ctx
         ks = slice(None) if idx_skin is None else idx_skin
@@ -120,7 +140,7 @@ class ApproachPlanner:
         WS = self.t(np.asarray(c['skin_W'])[ks])
         rig = np.asarray(c['skin_rigid_joint'])[ks]
         XB = self.t(np.asarray(c['bone_X'])[kb])
-        JB = torch.as_tensor(np.asarray(c['bone_joint'])[kb], device=self.dev)
+        JB = torch.as_tensor(np.asarray(c['bone_joint'])[kb], dtype=torch.long, device=self.dev)
         return (XS, WS, torch.as_tensor(rig, device=self.dev), XB, JB)
 
     def _fk(self, Rrel, root_t):
@@ -141,13 +161,19 @@ class ApproachPlanner:
         A = torch.cat([Rw.reshape(*Rw.shape[:-3], 16, 9), Tw - (Rw @ J[:, :, None])[..., 0]], -1)
         B = torch.einsum('nj,...jk->...nk', WS, A)
         xs = (B[..., :9].reshape(*B.shape[:-1], 3, 3) @ XS[:, :, None])[..., 0] + B[..., 9:]
-        rr = rig >= 0
-        if bool(rr.any()):
-            jr = rig[rr]
-            xr = (Rw[..., jr, :, :] @ (XS[rr] - J[jr])[:, :, None])[..., 0] + Tw[..., jr, :]
-            xs = xs.clone()
-            xs[..., rr, :] = xr
-        xb = (Rw[..., JB, :, :] @ (XB - J[JB])[:, :, None])[..., 0] + Tw[..., JB, :]
+        # Each plan reuses the same skin and motion subsamples. Resolve
+        # rigid rows once instead of synchronizing on a CUDA mask every step.
+        cache = self.__dict__.setdefault('_rigid_rows', {})
+        if rig not in cache:
+            if len(cache) >= 4:
+                cache.clear()
+            rr = torch.nonzero(rig >= 0).flatten()
+            cache[rig] = rr, rig[rr].long()
+        rr, jr = cache[rig]
+        if len(rr):
+            xr = (Rw.index_select(-3, jr) @ (XS[rr] - J[jr])[:, :, None])[..., 0] + Tw.index_select(-2, jr)
+            xs = xs.index_copy(-2, rr, xr)
+        xb = (Rw.index_select(-3, JB) @ (XB - J[JB])[:, :, None])[..., 0] + Tw.index_select(-2, JB)
         return (xs, xb)
 
     def _to_caller(self, x, cw):
@@ -166,12 +192,18 @@ class ApproachPlanner:
             self._pboxes = bx
         return self._pboxes
 
+    def _part_distance(self, points):
+        field = self.ctx['part_field']
+        if hasattr(field, 'distance_t'):
+            return field.distance_t(points)
+        return field.query_t(points)[0]
+
     def _fields(self, xc, part_R, part_t):
         """Distances of world points to the part (posed per frame) and the fixed parts; 1 m outside their grids."""
         shp = xc.shape
         q = (xc - part_t[..., None, :]) @ part_R
         qf = q.reshape(-1, 3)
-        d = self.ctx['part_field'].query_t(qf)[0]
+        d = self._part_distance(qf)
         bx = self._part_boxes() if self.ctx.get('mask_out_of_box', True) else []
         if bx:
             inb = torch.zeros_like(d, dtype=torch.bool)
@@ -188,7 +220,7 @@ class ApproachPlanner:
                 self._fx_hi = self.t(np.asarray(o, float) + float(sp_) * (np.array(np.asarray(V).shape) - 1) - 1e-06)
             xf = xc.reshape(-1, 3)
             inb = ((xf >= self._fx_lo) & (xf <= self._fx_hi)).all(-1)
-            dfx = self._fx.query_t(xf)[0]
+            dfx = self._fx.distance_t(xf)
             dfx = torch.where(inb, dfx, torch.ones_like(dfx))
             d = torch.minimum(d, dfx.reshape(shp[:-1]))
         return d
@@ -197,7 +229,7 @@ class ApproachPlanner:
         shp = xc.shape
         q = (xc - part_t[..., None, :]) @ part_R
         qf = q.reshape(-1, 3)
-        d = self.ctx['part_field'].query_t(qf)[0]
+        d = self._part_distance(qf)
         bx = self._part_boxes() if self.ctx.get('mask_out_of_box', True) else []
         if bx:
             inb = torch.zeros_like(d, dtype=torch.bool)
@@ -218,7 +250,7 @@ class ApproachPlanner:
             self._fx_hi = self.t(np.asarray(o, float) + float(sp_) * (np.array(np.asarray(V).shape) - 1) - 1e-06)
         xf = xc.reshape(-1, 3)
         inb = ((xf >= self._fx_lo) & (xf <= self._fx_hi)).all(-1)
-        d = self._fx.query_t(xf)[0]
+        d = self._fx.distance_t(xf)
         return torch.where(inb, d, torch.ones_like(d)).reshape(shp[:-1])
 
     def _rel(self, comps):
@@ -387,12 +419,9 @@ class ApproachPlanner:
             opt = torch.optim.Adam([Cv, Tv, Rv], lr=1.0)
             swept_ = self.ctx.get('fixed_field') is not None
             hist = []
-            for it in range(iters):
-                frac = it / max(iters - 1, 1)
-                for g in opt.param_groups:
-                    g['lr'] = 0.05 + 0.475 * (1 + math.cos(math.pi * frac))
-                w_col = min(w_col_max, w_col_max ** min(1.0, frac / 0.5))
-                opt.zero_grad()
+            goal_R, goal_p = t(Rg), t(pg)
+
+            def trajectory(Cv, Tv, Rv):
                 Cint = torch.where(fm, Cv, base_t[1:K][None].expand_as(Cv))
                 Cfull = torch.cat(
                     [
@@ -410,7 +439,7 @@ class ApproachPlanner:
                     [
                         Rb[None, :3].expand(B, -1, -1, -1),
                         Rint,
-                        t(Rg)[None, None].expand(B, 1, -1, -1),
+                        goal_R[None, None].expand(B, 1, -1, -1),
                         Rb[None, K + 3 :].expand(B, -1, -1, -1),
                     ],
                     1,
@@ -419,7 +448,7 @@ class ApproachPlanner:
                     [
                         pb[None, :3].expand(B, -1, -1),
                         pint,
-                        t(pg)[None, None].expand(B, 1, -1),
+                        goal_p[None, None].expand(B, 1, -1),
                         pb[None, K + 3 :].expand(B, -1, -1),
                     ],
                     1,
@@ -493,7 +522,19 @@ class ApproachPlanner:
                         + (torch.relu(ac_r - float(c['rate_a_mm'])) ** 2).sum(-1)
                         + (torch.relu(an_r - float(c['rate_w_deg'])) ** 2).sum(-1)
                     )
-                cost = smooth + 50.0 * rng + palm + nat + vcap + w_col * (col + band)
+                base_cost = smooth + 50.0 * rng + palm + nat + vcap
+                return (base_cost, col + band, smooth.detach(), col.detach(), vS.detach(), vB.detach(),
+                        xsc_.detach(), xbc_.detach())
+
+            evaluate = self._trajectory_replay(trajectory, (Cv, Tv, Rv), iters)
+            for it in range(iters):
+                frac = it / max(iters - 1, 1)
+                for g in opt.param_groups:
+                    g['lr'] = 0.05 + 0.475 * (1 + math.cos(math.pi * frac))
+                w_col = min(w_col_max, w_col_max ** min(1.0, frac / 0.5))
+                opt.zero_grad()
+                base_cost, penalty, smooth, col, vS, vB, xsc_, xbc_ = evaluate(Cv, Tv, Rv)
+                cost = base_cost + w_col * penalty
                 cost.sum().backward()
                 opt.step()
                 if it % log_every == 0 or it == iters - 1:
@@ -530,7 +571,7 @@ class ApproachPlanner:
                     .cpu()
                     .numpy()
                 )
-                costs = (smooth + 50.0 * rng + palm + nat + vcap).cpu().numpy()
+                costs = base_cost.cpu().numpy()
                 sm_ = smooth.cpu().numpy()
                 colv = col.cpu().numpy()
             order = sorted(range(B), key=lambda b: (round(float(viol_p[b]), 1), round(float(viol[b]), 1), float(costs[b])))

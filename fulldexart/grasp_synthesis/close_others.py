@@ -10,6 +10,9 @@ the pose as close to the placement's as that allows, every step projected into t
 
     close_others(hand, opp, field, mano_forward, device, ...) -> (hand_pose [45] float32, info, targets)
 """
+from copy import copy
+from functools import partial
+
 import numpy as np
 import torch
 
@@ -119,8 +122,129 @@ def _ray_chord(part, ca, cb, na, nb, patch, friction_deg, n_samples, min_len, ma
                       energy=None, ok=True)
 
 
+def _closing_loss(V, opp, targets, hold, w_face, w_hold, collide, fingers):
+    loss = V.new_zeros(())
+    errors = [loss]
+    for g, (tA, tB, uc, fa, fb) in targets.items():
+        na, nb, ca, cb = group_geometry(opp, V, opp.groups[g])
+        eA, eB = (ca - tA).norm(), (cb - tB).norm()
+        errors.extend((eA, eB))
+        loss = loss + (eA / 0.001) ** 2 + (eB / 0.001) ** 2 + w_face * ((na @ uc - fa) ** 2 + (nb @ uc - fb) ** 2)
+    for g, (hA, hB) in hold.items():
+        _na, _nb, ca, cb = group_geometry(opp, V, opp.groups[g])
+        loss = loss + w_hold * (((ca - hA).norm() / 0.001) ** 2 + ((cb - hB).norm() / 0.001) ** 2)
+    over = fover = errors[0]
+    if collide is not None:
+        dep = torch.relu(-collide['field'].signed_distance(V).reshape(-1) - float(collide.get('allow', 1e-3)))
+        loss = loss + float(collide.get('w', 10.)) * (dep / 0.001).pow(2).sum()
+        over = dep.max()
+    if fingers is not None:
+        model = fingers['model']
+        vertices = V.reshape(-1, 3)
+        depths = model.depths(vertices)
+        if depths:
+            ex = [torch.relu(d - float(fingers.get('allow', 1e-3))) / 0.001 for d in depths.values()]
+            penalty = sum(e.pow(2).max() + e.pow(2).mean() for e in ex)
+            loss = loss + float(fingers.get('w', 10.)) * penalty
+            fover = torch.stack([e.max() for e in ex]).max()
+    return loss, torch.stack((torch.stack(errors).max(), over, fover)).detach()
+
+
+def _pair_gradient(points, triangles, nskin, allow, weight):
+    """Differentiate one directed pair at its actual sample count."""
+    from fulldexart.grasp_synthesis.grasp_taxonomy.primitive_sdf import closest_mesh_points
+
+    with torch.enable_grad():
+        points = points.detach().requires_grad_()
+        triangles = triangles.detach().requires_grad_()
+        q, face = closest_mesh_points(points.float(), triangles, chunk=256)
+        depth = (points - q).norm(dim=-1) * (face < nskin)
+        e = torch.relu(depth - allow) / 0.001
+        loss = weight * (e.pow(2).max() + e.pow(2).mean())
+        dp, dt = torch.autograd.grad(loss, (points, triangles))
+        return dp, dt, e.detach().max()
+
+
+def _surface_replay(model, sample):
+    """Capture the skin and cap construction and its derivative once for all contacts."""
+    def geometry(v):
+        surfaces = model.surfaces(v.reshape(-1, 3))
+        return tuple(x for points, tris, _, _ in surfaces.values() for x in (points, tris))
+
+    with torch.cuda.device(sample.device):
+        return torch.cuda.make_graphed_callables(geometry, (sample.detach().clone().requires_grad_(),), num_warmup_iters=2)
+
+
+def _finger_gradient(V, fingers, cache):
+    """Use the same directed contacts and reductions as FingerSurfaceCollision.depths."""
+    from fulldexart.priors.models.fastgraph import Graphed
+
+    model = fingers['model']
+    hits = model.replay_hits(V.reshape(-1, 3), cache['mask'])
+    if not hits:
+        return torch.zeros_like(V), V.new_zeros(())
+    with torch.enable_grad():
+        v = V.detach().requires_grad_()
+        if 'surface' not in cache:
+            cache['surface'] = _surface_replay(model, v)
+        data = iter(cache['surface'](v))
+        surfaces = {name: (next(data), next(data), len(faces)) for name, (faces, _) in model.parts.items()}
+    outputs, gradients, errors = [], [], []
+    for name, (points, _, _) in surfaces.items():
+        for other, (_, tris, nskin) in surfaces.items():
+            ids = hits.get((name, other))
+            if ids is None:
+                continue
+            key = ('pair', nskin, len(tris))
+            if key not in cache:
+                pair = partial(_pair_gradient, nskin=nskin, allow=float(fingers.get('allow', 1e-3)),
+                               weight=float(fingers.get('w', 10.)))
+                cache[key] = Graphed(pair, 'closing pair', min_calls=6)
+            graph = cache[key]
+            with torch.enable_grad():
+                selected = points[torch.as_tensor(ids, device=V.device)]
+            # Bound graph memory on unusual contact distributions.
+            fn = graph if len(ids) <= 128 else graph.fn
+            dp, dt, error = fn(selected.detach(), tris.detach())
+            outputs.extend((selected, tris))
+            gradients.extend((dp, dt))
+            errors.append(error)
+    return torch.autograd.grad(outputs, v, gradients)[0], torch.stack(errors).max()
+
+
+def _closing_replay(cache, opp, targets, hold, w_face, w_hold, collide, fingers):
+    """One cache per placement template with fixed geometry and weights."""
+    from fulldexart.priors.models.fastgraph import Graphed
+
+    if 'mask' not in cache:
+        cache['mask'] = Graphed(fingers['model'].contact_mask, 'closing contacts')
+    anchors = torch.stack([p for t in targets.values() for p in t[:3]] + [p for h in hold.values() for p in h])
+    facing = tuple((g, t[3], t[4]) for g, t in targets.items())
+    held = tuple(hold)
+    field = collide['field']
+    key = (field, getattr(field, '_fine', None), facing, held)
+    if key not in cache:
+        @torch.enable_grad()
+        def gradient(v, points, finger_grad):
+            v = v.detach().requires_grad_()
+            it = iter(points.unbind())
+            goals = {g: (next(it), next(it), next(it), fa, fb) for g, fa, fb in facing}
+            fixed = {g: (next(it), next(it)) for g in held}
+            loss, metrics = _closing_loss(v, opp, goals, fixed, w_face, w_hold, collide, None)
+            # The finger term is last in the forward pass and first into V in backward.
+            return torch.autograd.grad((loss, v), v, (None, finger_grad))[0], metrics
+        cache[key] = Graphed(gradient, 'closing gradient')
+
+    def evaluate(V):
+        fg, fover = _finger_gradient(V, fingers, cache)
+        grad, metrics = cache[key](V, anchors, fg)
+        metrics[2] = fover
+        return grad, metrics
+    return evaluate
+
+
 def close_others(hand, opp, field, mano_forward, device, select, bounds=None, facing_ref=None, steps=300, lr=0.02,
-                 w_face=400., w_hold=1., w_reg=50., tol_m=2e-4, which=None, part=None, collide=None, fingers=None):
+                 w_face=400., w_hold=1., w_reg=50., tol_m=2e-4, which=None, part=None, collide=None, fingers=None, replays=None):
     """hand: placed MANO params (global_orient, transl, hand_pose, ...). opp: OppositionPreservationTerm with every group.
     select 'best': each closed group's chord from field = dict(idx, M, U, E, L) of usable chords (world, best_chord);
     select 'ray': from the part's own geometry (ray_chord on `part`; a group with none stays as placed). facing_ref: per
@@ -132,14 +256,14 @@ def close_others(hand, opp, field, mano_forward, device, select, bounds=None, fa
     fingers: dict(model=<finger_surface_collision.FingerSurfaceCollision>, w=WF, allow=m): finger-on-finger overlap deeper
     than `allow` costs WF per mm squared (worst + mean per finger pair, as that model's loss), and the early stop also waits
     for it (info['finger_mm']: the deepest overlap at the end).
+    replays: optional CUDA cache private to one placement template, with fixed bounds, loss weights and geometry.
     Returns (hand_pose, info, targets) with info per closed group."""
     groups = opp.groups
     which = list(range(1, len(groups))) if which is None else list(which)
     th0 = torch.as_tensor(np.asarray(hand['hand_pose'], np.float32).reshape(45), device=device)
 
-    def V_of(theta):
-        V, _ = mano_forward(dict(hand, hand_pose=theta), device)
-        return V
+    from fulldexart.scene.native_smplx_hand import finger_vertices
+    V_of = finger_vertices(hand, device, mano_forward)
     with torch.no_grad():
         V0 = V_of(th0)
         hold = {}
@@ -172,36 +296,39 @@ def close_others(hand, opp, field, mano_forward, device, select, bounds=None, fa
                            start_facing=[round(float(na @ targets[g][2]), 3), round(float(nb @ targets[g][2]), 3)])
     th = th0.clone().requires_grad_(True)
     opt = torch.optim.Adam([th], lr=lr)
+    replay = None
+    if (replays is not None and th.is_cuda and bounds is not None and targets and fingers is not None
+            and len(fingers['model'].parts) > 1 and collide and getattr(collide['field'], '_grid', None) is not None):
+        if 'project' not in replays:
+            from fulldexart.priors.models.fastgraph import Graphed
+
+            local = copy(bounds)
+            local.basis, local.lower, local.upper = (x.to(th) for x in (bounds.basis, bounds.lower, bounds.upper))
+            replays['project'] = Graphed(local.project, 'closing bounds')
+        replay = _closing_replay(replays, opp, targets, hold, w_face, w_hold, collide, fingers)
     it = 0
     for it in range(int(steps)):
         V = V_of(th)
-        loss = w_reg * ((th - th0) ** 2).sum()
-        worst = 0.
-        for g, (tA, tB, uc, fa, fb) in targets.items():
-            na, nb, ca, cb = group_geometry(opp, V, groups[g])
-            eA, eB = (ca - tA).norm(), (cb - tB).norm()
-            worst = max(worst, float(eA), float(eB))
-            loss = loss + (eA / 0.001) ** 2 + (eB / 0.001) ** 2 + w_face * ((na @ uc - fa) ** 2 + (nb @ uc - fb) ** 2)
-        for g, (hA, hB) in hold.items():
-            _na, _nb, ca, cb = group_geometry(opp, V, groups[g])
-            loss = loss + w_hold * (((ca - hA).norm() / 0.001) ** 2 + ((cb - hB).norm() / 0.001) ** 2)
-        over = 0.
-        if collide is not None:                       # the object in the closing (see the docstring)
-            dep = torch.relu(-collide['field'].signed_distance(V).reshape(-1) - float(collide.get('allow', 1e-3)))
-            loss = loss + float(collide.get('w', 10.)) * (dep / 0.001).pow(2).sum()
-            over = float(dep.max())
-        fover = 0.
-        if fingers is not None:                       # finger on finger in the closing (see the docstring)
-            ex = [torch.relu(d - float(fingers.get('allow', 1e-3))) / 0.001 for d in fingers['model'].depths(V.reshape(-1, 3)).values()]
-            if ex:
-                loss = loss + float(fingers.get('w', 10.)) * sum(e.pow(2).max() + e.pow(2).mean() for e in ex)
-                fover = max(float(e.max()) for e in ex) * 0.001
-        if it >= 20 and worst < tol_m and over < 1e-4 and fover < 1e-4:
-            break
-        opt.zero_grad(); loss.backward(); opt.step()
+        reg = w_reg * ((th - th0) ** 2).sum()
+        with torch.no_grad():
+            result = replay(V.detach()) if replay else None
+        if result is None:
+            loss, metrics = _closing_loss(V, opp, targets, hold, w_face, w_hold, collide, fingers)
+        else:
+            grad, metrics = result
+        if it >= 20:
+            worst, over, fover = metrics.tolist()
+            if worst < tol_m and over < 1e-4 and fover * 0.001 < 1e-4:
+                break
+        opt.zero_grad()
+        if result is None:
+            (reg + loss).backward()
+        else:
+            torch.autograd.backward((reg, V), (None, grad))
+        opt.step()
         if bounds is not None:
             with torch.no_grad():
-                th.copy_(bounds.project(th))
+                th.copy_(replays['project'](th) if replay else bounds.project(th))
     with torch.no_grad():
         V = V_of(th)
         for g, (tA, tB, uc, fa, fb) in targets.items():

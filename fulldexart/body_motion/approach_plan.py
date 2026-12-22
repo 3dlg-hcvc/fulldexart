@@ -159,7 +159,42 @@ def _open_hand(e, K, Hg, side, palm):
     return Ho @ R.T + t
 
 
-def _sweep(fld, Hg, Ho, fore, D, nat, fixed_open=False):
+def _hand_penalties(fld, H, S, D, device):
+    """Third-deepest vertex per hand pose. Match SciPy's linear interpolation
+    weights and accumulation order, including the final cast to field precision.
+    Outside samples have positive distance, so zero gives the same penetration.
+    """
+    import torch
+
+    lo, sp, v = fld
+    grid = torch.as_tensor(v, device=device).contiguous().view(-1)
+    origin = torch.as_tensor(lo, dtype=torch.float64, device=device)
+    hands = torch.as_tensor(H, dtype=torch.float64, device=device)
+    size = torch.tensor(v.shape, device=device)
+    offsets = torch.as_tensor(D[:, None, :] * S[None, :, None], device=device)
+    results = []
+    # Limit temporary double-precision coordinates to about one million points.
+    batch = max(1, 1_000_000 // (len(S) * H.shape[0] * H.shape[1]))
+    for shift in offsets.split(batch):
+        u = (hands + shift[:, :, None, None, :] - origin) / sp
+        valid = ((u >= 0) & (u <= size - 1)).all(-1)
+        ijk = u.floor().long().clamp_min_(0).minimum(size - 2)
+        i, j, k = ijk.unbind(-1)
+        base = (i * v.shape[1] + j) * v.shape[2] + k
+        lower = 1.0 - (u - ijk)
+        weights = lower.unbind(-1), (1.0 - lower).unbind(-1)
+        dist = torch.zeros_like(u[..., 0])
+        for a in range(2):
+            for b in range(2):
+                for c in range(2):
+                    index = base + (a * v.shape[1] + b) * v.shape[2] + c
+                    dist += grid[index] * weights[a][0] * weights[b][1] * weights[c][2]
+        dist = dist.to(grid.dtype).masked_fill_(~valid, 0.)
+        results.append(dist.topk(3, largest=False).values[..., 2])
+    return np.maximum(0., -torch.cat(results).cpu().numpy()) * 1000
+
+
+def _sweep(fld, Hg, Ho, fore, D, nat, fixed_open=False, device="cpu"):
     S = np.linspace(0.0, REACH_M, N_STEPS)
     LV = np.linspace(0.0, 1.0, N_LEVELS)
     top = (
@@ -172,11 +207,17 @@ def _sweep(fld, Hg, Ho, fore, D, nat, fixed_open=False):
         top[0] = 0
     H = (1 - LV)[:, None, None] * Hg[None] + LV[:, None, None] * Ho[None]
     out = np.zeros((len(D), 4))
+    penalties = None
+    if (str(device).startswith("cuda") and len(D) and fld is not None
+            and not isinstance(fld[0], str) and min(fld[2].shape) >= 2):
+        penalties = _hand_penalties(fld, H, S, D, device)
     for k, d in enumerate(D):
-        X = H[None] + S[:, None, None, None] * d
-        Xf = X.reshape(-1, 3)
-        dist = _q(fld, Xf).reshape(len(S), len(LV), -1)
-        pen = np.maximum(0.0, -np.partition(dist, 2, axis=2)[:, :, 2]) * 1000
+        if penalties is None:
+            X = H[None] + S[:, None, None, None] * d
+            dist = _q(fld, X.reshape(-1, 3)).reshape(len(S), len(LV), -1)
+            pen = np.maximum(0.0, -np.partition(dist, 2, axis=2)[:, :, 2]) * 1000
+        else:
+            pen = penalties[k]
         Ff = (fore[None] + S[:, None, None] * d).reshape(-1, 3)
         df = _q(fld, Ff).reshape(len(S), -1)
         pf = np.maximum(0.0, -df.min(1)) * 1000
@@ -243,6 +284,7 @@ def plan_approach_axis(e, tg0, side, n_dirs=N_DIRS, tg_end=None, cache=True, nat
     D0 = _fib(int(n_dirs))
     cap = _fib(1200)
     cap = cap[cap[:, 2] > np.cos(np.radians(REFINE_DEG))]
+    device = getattr(e, "dev", "cpu")
     res = {}
     for nm, K, Hg, M, Ho_ in (
         ("reach", e.K[0], tg0, np.eye(4), None),
@@ -275,7 +317,7 @@ def plan_approach_axis(e, tg0, side, n_dirs=N_DIRS, tg_end=None, cache=True, nat
             fixed_ = Ho is not None
         if Ho is None:
             (Ho, fixed_) = (_open_hand(e, K, Hg, side, palm), False)
-        C0 = _sweep(fld_sw, Hg, Ho, fore, D0, nat, fixed_open=fixed_)
+        C0 = _sweep(fld_sw, Hg, Ho, fore, D0, nat, fixed_open=fixed_, device=device)
         D1 = [D0]
         for b in np.argsort(C0[:, 0])[:N_REFINE]:
             z_ = D0[b]
@@ -284,7 +326,7 @@ def plan_approach_axis(e, tg0, side, n_dirs=N_DIRS, tg_end=None, cache=True, nat
             y_ = np.cross(z_, x_)
             D1.append(cap @ np.stack([x_, y_, z_]))
         D = np.concatenate(D1)
-        C = np.concatenate([C0, _sweep(fld_sw, Hg, Ho, fore, D[len(D0) :], nat, fixed_open=fixed_)])
+        C = np.concatenate([C0, _sweep(fld_sw, Hg, Ho, fore, D[len(D0) :], nat, fixed_open=fixed_, device=device)])
         b = int(np.argmin(C[:, 0]))
         first_ = None
         if callable(Ho_) and nm == "reach":
@@ -302,7 +344,7 @@ def plan_approach_axis(e, tg0, side, n_dirs=N_DIRS, tg_end=None, cache=True, nat
                     swept="adaptive",
                 )
                 (Ho, fixed_) = (np.asarray(Ho2, np.float64), bool(fixed2))
-                C0 = _sweep(fld_sw, Hg, Ho, fore, D0, nat, fixed_open=fixed_)
+                C0 = _sweep(fld_sw, Hg, Ho, fore, D0, nat, fixed_open=fixed_, device=device)
                 D1 = [D0]
                 for b2 in np.argsort(C0[:, 0])[:N_REFINE]:
                     z_ = D0[b2]
@@ -311,7 +353,7 @@ def plan_approach_axis(e, tg0, side, n_dirs=N_DIRS, tg_end=None, cache=True, nat
                     y_ = np.cross(z_, x_)
                     D1.append(cap @ np.stack([x_, y_, z_]))
                 D = np.concatenate(D1)
-                C = np.concatenate([C0, _sweep(fld_sw, Hg, Ho, fore, D[len(D0) :], nat, fixed_open=fixed_)])
+                C = np.concatenate([C0, _sweep(fld_sw, Hg, Ho, fore, D[len(D0) :], nat, fixed_open=fixed_, device=device)])
                 b = int(np.argmin(C[:, 0]))
         res[nm] = dict(
             u=D[b],

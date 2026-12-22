@@ -5,6 +5,7 @@ in stage3/grasp_group.json ({"<part>": [parts]}, e.g. a handle, its mounts and i
 only the whole-object collision keeps it out of them.
 """
 
+from copy import copy
 import hashlib
 import json
 from pathlib import Path
@@ -68,31 +69,44 @@ def policy(episode):
 class NonTargetContact:
     """The signed distance field of the other parts, and the hand's clearance from it."""
 
-    def __init__(self, episode, pid, device, output, focus=None, focus_radius=0.18, rigid_group=False):
+    def __init__(self, episode, pid, device, output, focus=None, focus_radius=0.18, rigid_group=False, *, coarse_cache=None):
         """`focus`: a point the hand stays near. The field then has 0.75 mm voxels within `focus_radius` of it and 4 mm elsewhere; without
-        it, 0.75 mm around the whole object. The fields are stored in `output`.
+        it, 0.75 mm around the whole object. The fields are stored in `output` when supplied.
         """
         from fulldexart.scene.object_collision import scene_geometry, SceneCollision
+
+        def cache(name):
+            return Path(output) / name if output is not None else None
 
         self.margin = policy(episode)
         self.field = None
         group = grasp_group(episode, pid, rigid_group)
         gtag = "" if group == [int(pid)] else ".g" + hashlib.md5(json.dumps(group).encode()).hexdigest()[:8]
         self.group = group
-        (v, f, info) = scene_geometry(Path(episode) / "stage3", exclude_pids=group, allow_empty=True)
-        if len(f) and focus is not None:
-            focus = np.asarray(focus, float).reshape(3)
-            key = f"{int(pid)}{gtag}.{'_'.join((f'{x:+.3f}' for x in focus))}.r{float(focus_radius):.2f}"
-            self.field = SceneCollision(v, f, device=device, info=info).build_grid(
-                pitch=0.004, pad=0.03, cache_path=Path(output) / f"non_target_sdf.coarse.{int(pid)}{gtag}.npz"
+        # The pair worker owns this cache for one immutable episode. Only the
+        # coarse field is common to seats. Never refine the cached template.
+        shared = coarse_cache if output is None and focus is not None else None
+        cache_key = (Path(episode), tuple(group), device)
+        if shared is not None and cache_key in shared:
+            self.field = copy(shared[cache_key])
+        else:
+            v, f, info = scene_geometry(Path(episode) / "stage3", exclude_pids=group, allow_empty=True)
+            if not len(f):
+                return
+            self.field = SceneCollision(v, f, device=device, info=info)
+            if focus is None:
+                self.field.build_grid(pitch=0.00075, pad=0.025, cache_path=cache(f"non_target_sdf{gtag}.npz"))
+                return
+            self.field.build_grid(
+                pitch=0.004, pad=0.03, cache_path=cache(f"non_target_sdf.coarse.{int(pid)}{gtag}.npz")
             )
-            self.field.refine(
-                focus, radius=float(focus_radius), pitch=0.00075, cache_path=Path(output) / f"non_target_sdf.fine.{key}.npz"
-            )
-        elif len(f):
-            self.field = SceneCollision(v, f, device=device, info=info).build_grid(
-                pitch=0.00075, pad=0.025, cache_path=Path(output) / f"non_target_sdf{gtag}.npz"
-            )
+            if shared is not None:
+                shared[cache_key] = copy(self.field)
+        focus = np.asarray(focus, float).reshape(3)
+        key = f"{int(pid)}{gtag}.{'_'.join((f'{x:+.3f}' for x in focus))}.r{float(focus_radius):.2f}"
+        self.field.refine(
+            focus, radius=float(focus_radius), pitch=0.00075, cache_path=cache(f"non_target_sdf.fine.{key}.npz")
+        )
 
     def samples(self, vertices, faces):
         """The vertices, triangle centres and edge midpoints of the hand."""

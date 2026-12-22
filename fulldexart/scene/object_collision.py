@@ -93,7 +93,7 @@ def scene_geometry(stage3_dir, exclude_part_vertices=None, exclude_pids=None, *,
 _GRID_VERSION = 3
 
 
-def _triangle_surface_sample_chunks(triangles, pitch, row_gap=0.25, spacing=0.25, max_points=1 << 22):
+def _triangle_surface_sample_chunks(triangles, pitch, row_gap=0.25, spacing=0.25, max_points=1 << 22, *, bounds=None):
     """Samples of triangle surfaces, proportional to their area, in chunks of at most ``max_points``.
 
     Each triangle is swept by rows parallel to its longest edge, ``row_gap`` voxels apart, and each row is sampled every ``spacing``
@@ -123,10 +123,32 @@ def _triangle_surface_sample_chunks(triangles, pitch, row_gap=0.25, spacing=0.25
         (tri, f) = (row_tri[start:stop], fraction[start:stop, None])
         left = a[tri] + f * (c[tri] - a[tri])
         right = b[tri] + f * (c[tri] - b[tri])
-        count = steps[start:stop] + 1
+        n = steps[start:stop]
+        first_step = 0
+        count = n + 1
+        if bounds is not None:
+            # Clip each sample row to the grid before expanding it into
+            # points. Keep a voxel of slack for rounding and parallel rows.
+            low, high = bounds
+            delta = right - left
+            fixed = delta == 0
+            scale = np.where(fixed, 1., delta)
+            u = (low - pitch - left) / scale
+            v = (high + pitch - left) / scale
+            enter = np.where(fixed, 0., np.minimum(u, v)).max(axis=1)
+            leave = np.where(fixed, 1., np.maximum(u, v)).min(axis=1)
+            outside = (fixed & ((left < low - pitch) | (left > high + pitch))).any(axis=1)
+            first_step = np.floor(np.clip(enter, 0., 1.) * n).astype(np.int64)
+            last_step = np.ceil(np.clip(leave, 0., 1.) * n).astype(np.int64)
+            count = np.where(outside | (enter > leave) | (enter > 1.) | (leave < 0.), 0, last_step - first_step + 1)
         row = np.repeat(np.arange(stop - start), count)
-        along = (np.arange(len(row)) - (np.cumsum(count) - count)[row]) / steps[start:stop][row]
-        yield (left[row] + along[:, None] * (right[row] - left[row]))
+        # Preserve the original sample index and denominator, including at box edges.
+        along = (np.arange(len(row)) - (np.cumsum(count) - count - first_step)[row]) / n[row]
+        # Compute the direction once per row, before expanding the samples.
+        points = np.take(right - left, row, axis=0)
+        points *= along[:, None]
+        points += np.take(left, row, axis=0)
+        yield points
         start = stop
 
 
@@ -151,6 +173,55 @@ def _distance_to(surface, pitch):
     return distance
 
 
+def _interior(surface, low, pitch, sign_from):
+    """Classify connected free voxels, collapsing runs of completely empty slices.
+
+    Each such run is connected and every voxel in it can reach both end planes.
+    Retaining one plane therefore preserves six-neighbour connectivity. Distances
+    and the coarse-grid sign probes still use the original voxel coordinates.
+    """
+    from scipy import ndimage
+
+    compact = surface
+    maps = []
+    for axis, n in enumerate(surface.shape):
+        occupied = compact.any(axis=tuple(i for i in range(3) if i != axis))
+        keep = occupied.copy()
+        keep[0] = True
+        keep[1:] |= occupied[:-1]
+        if keep.sum() < .9 * n:
+            compact = np.take(compact, np.flatnonzero(keep), axis=axis)
+            maps.append(keep.cumsum() - 1)
+        else:
+            maps.append(np.arange(n))
+
+    labels, count = ndimage.label(~compact)
+    enclosed = np.ones(count + 1, dtype=bool)
+    enclosed[0] = False
+    if sign_from is None or sign_from._grid is None:
+        enclosed[labels[0, 0, 0]] = False
+    else:
+        # Enumerate only the six faces. Every original boundary voxel can
+        # influence the sign, even when its plane was collapsed above.
+        for axis, n in enumerate(surface.shape):
+            for face in (0, n - 1):
+                coords = list(np.nonzero(~np.moveaxis(surface, axis, 0)[face]))
+                if not len(coords[0]):
+                    continue
+                coords.insert(axis, np.full_like(coords[0], face))
+                ids = labels[tuple(m[c] for m, c in zip(maps, coords))]
+                test = enclosed[ids]
+                if test.any():
+                    index = np.column_stack(coords)[test]
+                    free = sign_from._sign_is_outside(low + index * pitch)
+                    enclosed[ids[test][free]] = False
+    interior = enclosed[labels]
+    for axis, indices in enumerate(maps):
+        if len(indices) != interior.shape[axis]:
+            interior = np.take(interior, indices, axis=axis)
+    return interior
+
+
 class SceneCollision:
     """A static triangle mesh that points can be tested against.
 
@@ -173,6 +244,7 @@ class SceneCollision:
         self._grid_low = None
         self._grid_pitch = None
         self._grid_tensor = None
+        self._grid_cache = {}
         self._grid_unsigned = False
         self._grid_to_query = None
         self._grid_scale = 1.0
@@ -230,7 +302,10 @@ class SceneCollision:
         self._grid_low = source._grid_low
         self._grid_pitch = source._grid_pitch
         self._grid_unsigned = source._grid_unsigned
+        # All rigid copies query the same read-only volume. Rebuilding the
+        # source replaces its cache, leaving previous transforms intact.
         self._grid_tensor = None
+        self._grid_cache = source._grid_cache
         self._fine = source._fine
         previous = source._grid_to_query
         self._grid_to_query = inverse if previous is None else lambda points: previous(inverse(points))
@@ -296,6 +371,7 @@ class SceneCollision:
                         self._grid_pitch = float(saved["pitch"])
                         self._grid_unsigned = False
                         self._grid_tensor = None
+                        self._grid_cache = {}
                         self.info = dict(
                             self.info,
                             grid_shape=list(self._grid.shape),
@@ -321,14 +397,13 @@ class SceneCollision:
             if not len(triangles):
                 return self
         surface = np.zeros(shape, bool)
-        for samples in _triangle_surface_sample_chunks(triangles, pitch):
+        clip = (low, low + pitch * (shape - 1)) if bounds is not None else None
+        for samples in _triangle_surface_sample_chunks(triangles, pitch, bounds=clip):
             voxel = ((samples - low) / pitch).round().astype(int)
             voxel = voxel[np.all((voxel >= 0) & (voxel < shape), axis=1)]
             surface[voxel[:, 0], voxel[:, 1], voxel[:, 2]] = True
         if solid_groups is None:
-            (labels, _count) = ndimage.label(~surface)
-            outside_labels = self._outside_labels(labels, surface, low, pitch, sign_from)
-            interior = ~surface & ~np.isin(labels, list(outside_labels))
+            interior = _interior(surface, low, pitch, sign_from)
         else:
             interior = np.zeros(shape, bool)
             classified = 0
@@ -370,13 +445,20 @@ class SceneCollision:
             interior &= ~surface
             self.info["solid_sign_groups"] = int(classified)
             self.info["solid_sign_policy"] = "per_scene_node_union"
-        field = _distance_to(surface, pitch)
+        field = None
+        if str(self.device).startswith("cuda"):
+            from fulldexart.scene.grid_distance import distance_to
+
+            field = distance_to(surface, pitch, self.device)
+        if field is None:
+            field = _distance_to(surface, pitch)
         np.negative(field, out=field, where=interior)
         self._grid = field
         self._grid_unsigned = False
         self._grid_low = low.astype(np.float64)
         self._grid_pitch = float(pitch)
         self._grid_tensor = None
+        self._grid_cache = {}
         self.info = dict(
             self.info,
             grid_shape=list(map(int, shape)),
@@ -399,24 +481,6 @@ class SceneCollision:
             os.replace(written, cache_path)
         return self
 
-    @staticmethod
-    def _outside_labels(labels, surface, low, pitch, sign_from):
-        """The components of empty voxels that are outside the object: the one at the grid corner, or for a box around the grasp those
-        that touch a boundary voxel which the coarse grid calls free.
-        """
-        boundary = np.zeros(labels.shape, bool)
-        boundary[[0, -1], :, :] = True
-        boundary[:, [0, -1], :] = True
-        boundary[:, :, [0, -1]] = True
-        boundary &= ~surface
-        if not boundary.any():
-            return set()
-        if sign_from is None or sign_from._grid is None:
-            return {int(labels[0, 0, 0])}
-        index = np.argwhere(boundary)
-        free = sign_from._sign_is_outside(low + index * pitch)
-        return set(np.unique(labels[tuple(index[free].T)]).tolist()) - {0}
-
     def _grid_lookup(self, points):
         """Trilinear sample of the grid (the finer box where it covers the point)."""
         import torch
@@ -425,12 +489,23 @@ class SceneCollision:
         if fine is not None:
             coarse = self._sample_grid(points)
             query = points if self._grid_to_query is None else self._grid_to_query(points)
-            low = torch.as_tensor(fine._grid_low, dtype=query.dtype, device=query.device)
-            high = low + fine._grid_pitch * (torch.as_tensor(fine._grid.shape, dtype=query.dtype, device=query.device) - 1.0)
+            low, shape = fine._grid_bounds(query)
+            high = low + fine._grid_pitch * (shape - 1.0)
             inset = 1.5 * fine._grid_pitch
             covered = ((query > low + inset) & (query < high - inset)).all(dim=-1)
             return torch.where(covered, fine._sample_grid(query) * self._grid_scale, coarse)
         return self._sample_grid(points)
+
+    def _grid_bounds(self, points):
+        """Keep the grid origin and shape on-device for repeated collision queries."""
+        import torch
+
+        key = (points.device, points.dtype, tuple(self._grid_low), self._grid.shape)
+        if getattr(self, "_bounds_key", None) != key:
+            self._bounds_values = tuple(torch.as_tensor(x, dtype=points.dtype, device=points.device)
+                                        for x in (self._grid_low, self._grid.shape))
+            self._bounds_key = key
+        return self._bounds_values
 
     def _sample_grid(self, points):
         import torch
@@ -439,12 +514,14 @@ class SceneCollision:
             return torch.full((points.reshape(-1, 3).shape[0],), 1000.0, dtype=points.dtype, device=points.device)
         if self._grid_to_query is not None:
             points = self._grid_to_query(points)
-        if self._grid_tensor is None or self._grid_tensor.device != points.device:
-            self._grid_tensor = torch.as_tensor(self._grid, dtype=torch.float32, device=points.device)[None, None]
+        if points.device not in self._grid_cache:
+            self._grid_cache[points.device] = torch.as_tensor(
+                self._grid, dtype=torch.float32, device=points.device
+            )[None, None]
+        self._grid_tensor = self._grid_cache[points.device]
         if points.dtype != torch.float32:
             points = points.float()
-        shape = torch.as_tensor(self._grid.shape, dtype=points.dtype, device=points.device)
-        low = torch.as_tensor(self._grid_low, dtype=points.dtype, device=points.device)
+        low, shape = self._grid_bounds(points)
         voxel = (points - low) / self._grid_pitch
         normalised = 2.0 * voxel / (shape - 1.0) - 1.0
         sample = torch.nn.functional.grid_sample(

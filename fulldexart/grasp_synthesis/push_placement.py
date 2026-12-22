@@ -388,7 +388,7 @@ def place_round(tag, ep, keys, episodes, runs, device, top, face_inset=False):
     import torch
     import trimesh
     from types import SimpleNamespace
-    from fulldexart.grasp_synthesis import validation_collision as BC
+    from fulldexart.grasp_synthesis import stance_coupling as ST
     from fulldexart.grasp_synthesis import placement_scoring as BEV
     from fulldexart.grasp_synthesis.closed_plan_carry import Carry, root_joint
     from fulldexart.grasp_synthesis.grasp_taxonomy import contact as K
@@ -450,7 +450,7 @@ def place_round(tag, ep, keys, episodes, runs, device, top, face_inset=False):
     except Exception as exc:  # noqa: BLE001  (an episode without a ranked stance)
         print(f'   no stance torso ({type(exc).__name__}: {str(exc)[:120]}): no body term, no pulls', flush=True)
     Vs = np.concatenate([src['ctxV'], PV]); Fs = np.concatenate([src['ctxF'], PF + len(src['ctxV'])])
-    reach = CR.Reach(Vs, Fs, PV, hand=True, arm=True)
+    reach = CR.Reach(Vs, Fs, PV, hand=True, arm=True, device=device)
     # a one-sided push drives the part and is never asked to hold it back: the hold sense of the load is left out (with it, a
     # single pad's effort in the hold sense is 0 and the physics of every push contact is multiplied away)
     load_push = dict(load, e_hold=0.) if load else load
@@ -472,7 +472,7 @@ def place_round(tag, ep, keys, episodes, runs, device, top, face_inset=False):
     # ---- the measures' context (placement frame)
     closest = Closest(surf)
     OV, OF = np.asarray(whole.vertices, float), np.asarray(whole.faces, np.int64)
-    surf_tree = BC.surface_tree(surf)
+    surf_tree = ST.surface_tree(surf, device)
     fine, fine0 = {}, {}                              # fields refined at each push contact (placement frame, start frame)
     seat_comfort = seat_comfort_scorer(episodes / orig, Tw)
     cone_ = np.nan_to_num(np.asarray(o['theta'], float), nan=180.) <= CONE_DEG
@@ -497,7 +497,7 @@ def place_round(tag, ep, keys, episodes, runs, device, top, face_inset=False):
     geo0 = SimpleNamespace(part=surf0, field=whole0, device=device,
                            samples=trimesh.sample.sample_surface_even(surf0, 6000, seed=0)[0], comfort=SF.comfort_scorer(episodes / orig))
     OV0, OF0 = np.asarray(whole0.vertices, float), np.asarray(whole0.faces, np.int64)
-    tree0 = BC.surface_tree(surf0)
+    tree0 = surf_tree if surf0 is surf else ST.surface_tree(surf0, device)
 
     report = json.loads((out / f'push_{orig}.json').read_text(encoding='utf-8')) if (out / f'push_{orig}.json').exists() else {}
     ev_f, co_f = out / f'eval_{orig}.json', out / f'collide_{orig}.json'
@@ -575,7 +575,7 @@ def place_round(tag, ep, keys, episodes, runs, device, top, face_inset=False):
         placements = rr_ + [q for q in placements if id(q) not in ids_]
         for q in placements[:QUICK_FULL]:              # the hand-first measures for the quick best
             V = V0 @ q['R'].T + q['t']
-            m = BC.measure(V, F, OV, OF, part=surf, device=device, part_tree=surf_tree)
+            m = ST.measure(V, F, OV, OF, part=surf, device=device, part_tree=surf_tree)
             q['hf'] = {k: m[k] for k in ('in_part_mm', 'in_other_mm', 'in_part_n', 'in_other_n', 'cuts_part', 'cuts_other')}
             q['terms'].update(collision_other=0.1 * max(0., float(m['in_other_mm']) - 0.75),
                               collision_part=0.05 * max(0., float(m['in_part_mm']) - 1.5))
@@ -648,7 +648,7 @@ def place_round(tag, ep, keys, episodes, runs, device, top, face_inset=False):
                       passes_hf=bool(ok_pads and BEV.rest_ok(fm, mm['penetration_mm'], nontarget=False)))
             meas.append(mm)
             z = np.load(d / 'joint_grasp_trace.npz', allow_pickle=True)
-            hm = BC.measure(np.asarray(z['hand_vertices'][-1], float), np.asarray(z['hand_faces'], np.int64), OV0, OF0, part=surf0,
+            hm = ST.measure(np.asarray(z['hand_vertices'][-1], float), np.asarray(z['hand_faces'], np.int64), OV0, OF0, part=surf0,
                             device=device, part_tree=tree0)
             hm.pop('inside_points', None); hm.pop('inside_is_part', None)
             col[f_['fit']] = hm

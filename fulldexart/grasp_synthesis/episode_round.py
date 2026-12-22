@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -55,7 +56,7 @@ def episode_pool(episode_dir, exclude=()):
     sc = json.loads((ep / 'scenario.json').read_text(encoding='utf-8'))
     record = json.loads((ep / 'interaction_episode.json').read_text(encoding='utf-8'))
     assets, category = scene_config.asset_collection(ep), sc['object_class']
-    row = next(r for r in H.catalog(assets) if r['id'] == sc['asset_id'] and r['category'] == category)
+    row = H.catalog_row(sc['asset_id'], assets=assets, category=category)
     bound = P.compile_episode(record, row, category, assets=assets, episode_name=ep.name)[ep.name]
     episode, program, action = bound['episode'], bound['program'], bound['action']
     nodes = {n['id']: n for n in program['nodes']}
@@ -266,6 +267,19 @@ class EpisodeRound:
         self.save()
 
 
+def _placement_order(jobs):
+    """Start multi-opposition grasps early. Each extra opposition can require another closing solve."""
+    from fulldexart.representation.templates import read_template
+
+    counts = {}
+    for _, pair in jobs:
+        name = pair.split('::')[1]
+        if name not in counts:
+            counts[name] = len(read_template(name).get('oppositions') or ())
+    # Stable sorting changes dispatch only. Scoring and retries still use each round's original pair order.
+    return sorted(jobs, key=lambda job: -counts[job[1].split('::')[1]])
+
+
 def synthesize(episode_dir, rounds, runs, cfg, *, device='cuda:0', threads=3, par_fit=2, closed_plan=True):
     """The rounds {tag: hands} of one episode (each with its results in <runs>/<tag>/). -> {tag: the episode record}"""
     from fulldexart.scene import config as scene_config
@@ -287,9 +301,20 @@ def synthesize(episode_dir, rounds, runs, cfg, *, device='cuda:0', threads=3, pa
                            par_fit=par_fit, closed_plan=closed_plan) for tag, sides in rounds.items()]
     def unsettled():
         return [(r, pair) for r in rounds for pair in r.unsettled()]
-    with Pool(cfg.runtime.at_once, device, **ONE_PAIR) as pool:
+    # Match the thread split in Round.episode_round. At most two fit variants
+    # run together, each using threads // par_fit CPU threads.
+    parallel_fits = min(2, max(1, par_fit))
+    fit_cpus = parallel_fits * max(1, threads // max(1, par_fit))
+    pair_resources = dict(ONE_PAIR, cores=max(ONE_PAIR['cores'], fit_cpus))
+    # Pair subprocesses evaluate the same part before hand-specific seed selection.
+    # The private field cache lives only for this parallel placement round.
+    with tempfile.TemporaryDirectory(prefix='fulldexart-chords-') as cache, Pool(cfg.runtime.at_once, device, **pair_resources) as pool:
         log(f'{ep.name}: {len(unsettled())} pairs to place and optimize, {min(len(unsettled()), pool.at_once)} at once')
-        pool.map(lambda job, env: job[0].synthesize_pair(job[1], env), unsettled())
+        def place_pair(job, env):
+            env['FULLDEXART_CHORD_CACHE'] = cache
+            return job[0].synthesize_pair(job[1], env)
+        jobs = unsettled()
+        pool.map(place_pair, _placement_order(jobs) if 1 < pool.at_once < len(jobs) else jobs)
         pool.map(lambda r, env: r.score(env), rounds)
     with Pool(1, device, **ONE_PAIR) as pool:
         pool.map(lambda job, env: job[0].settle(job[1], env), unsettled())

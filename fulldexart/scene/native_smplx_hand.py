@@ -105,3 +105,105 @@ def bind_seed(hand, context, device):
     with torch.no_grad():
         (_, j) = K.mano_forward(hand, device)
     return dict(hand, native_smplx_hand=context, scale=1.0, transl=j[0].detach().cpu().numpy())
+
+
+def _hand_vertices(context, is_right, device, batch, *, with_joints=False):
+    """Prepare a fixed shape for repeated hand evaluations with the same batch size."""
+    from fulldexart.body_motion.key_poses_gpu import _LeanSMPLX
+    from fulldexart.scene.body_model import mano_smplx_vertex_ids
+    from fulldexart.scene.native_hand_factorization import select_model
+
+    side = 'right' if is_right else 'left'
+    model = select_model(context, device)
+    ids = torch.as_tensor(mano_smplx_vertex_ids(side), dtype=torch.long, device=device)
+    betas = torch.as_tensor(context['body_betas'], dtype=torch.float32, device=device).reshape(1, -1)
+    betas = torch.nn.functional.pad(betas, (0, model.num_betas - betas.shape[1]))
+    rest = betas.new_zeros((batch, 45))
+    pose = betas.new_zeros((batch, 63))
+    origin = betas.new_zeros((batch, 3))
+    mean = pose_mean(context, side, device)
+    body = _LeanSMPLX(model, betas, rest, rest, ordered=True, vertex_ids=ids)
+    wrist = 21 if is_right else 20
+    if with_joints:
+        first = 40 if is_right else 25
+        joint_ids = torch.tensor([wrist, *range(first, first + 15)], device=device)
+
+    def vertices(hp, go, tr):
+        active = hp.reshape(batch, 45) - mean
+        hands = (rest, active) if is_right else (active, rest)
+        out = body(pose, go.reshape(1, 3).expand(batch, 3), origin, hands=hands)
+        if batch == 1:
+            shift = tr.reshape(3) - out.joints[0, wrist]
+            v = out.vertices[0] + shift
+            if with_joints:
+                return v, out.joints[0, joint_ids] + shift
+            return v
+        return out.vertices + (tr.reshape(1, 3) - out.joints[:, wrist])[:, None]
+
+    return vertices
+
+
+def fit_vertices(context, is_right, sample):
+    """Prepare the fixed body and hand vertex subset for one iterative grasp fit."""
+    device = sample[0].device
+    vertices = _hand_vertices(context, is_right, device, 1)
+
+    if device.type == 'cuda' and not torch.cuda.is_current_stream_capturing():
+        with torch.cuda.device(device):
+            try:
+                inputs = tuple(x.detach().clone().requires_grad_(x.requires_grad) for x in sample)
+                replay = torch.cuda.make_graphed_callables(vertices, inputs, num_warmup_iters=2)
+                # Keep the fixed geometry buffers alive for the captured kernels.
+                replay.eager = vertices
+                return replay
+            except RuntimeError as exc:
+                print(f"Hand geometry running eagerly ({str(exc).splitlines()[0]})", flush=True)
+    return vertices
+
+
+@lru_cache(maxsize=2)
+def _finger_solver(device, gender, deformation, betas, right):
+    """One fixed shape across consecutive chord solves. Wrist inputs change per solve."""
+    context = dict(gender=gender, deformation=deformation, body_betas=betas)
+    sample = (torch.zeros(45, device=device, requires_grad=True),
+              torch.zeros(3, device=device), torch.zeros(3, device=device))
+    return fit_vertices(context, right, sample)
+
+
+def finger_vertices(hand, device, mano_forward):
+    """Bind a single placed wrist for a sequence of finger-only optimization steps."""
+    context = hand.get('native_smplx_hand')
+    dev = torch.device(device)
+    if (dev.type != 'cuda' or not context or context.get('contract') != CONTRACT
+            or float(hand.get('scale', 1.)) != 1.):
+        return lambda hp: mano_forward(dict(hand, hand_pose=hp), device)[0]
+    go, tr = (torch.as_tensor(hand[k], device=dev, dtype=torch.float32).reshape(3).contiguous()
+              for k in ('global_orient', 'transl'))
+    if go.requires_grad or tr.requires_grad:
+        return lambda hp: mano_forward(dict(hand, hand_pose=hp), device)[0]
+    solver = _finger_solver(go.device, context['gender'], context.get('deformation'),
+                            tuple(context['body_betas']), bool(hand.get('is_rhand', True)))
+    return lambda hp: solver(hp.reshape(45), go, tr)
+
+
+@lru_cache(maxsize=2)
+def _placement_model(device, gender, deformation, betas, right):
+    from fulldexart.priors.models.fastgraph import Graphed
+
+    context = dict(gender=gender, deformation=deformation, body_betas=betas)
+    return Graphed(_hand_vertices(context, right, device, 1, with_joints=True), 'placement hand')
+
+
+def placement_forward(params, device):
+    """Repeated no-grad evaluations of one body with different finger and wrist poses."""
+    from fulldexart.grasp_synthesis.grasp_taxonomy import contact
+
+    context = params.get('native_smplx_hand')
+    if (torch.is_grad_enabled() or torch.device(device).type != 'cuda' or not context
+            or context.get('contract') != CONTRACT or float(params.get('scale', 1.)) != 1.):
+        return contact.mano_forward(params, device)
+    hp, go, tr = (torch.as_tensor(params[k], device=device, dtype=torch.float32).reshape(-1).contiguous()
+                  for k in ('hand_pose', 'global_orient', 'transl'))
+    model = _placement_model(hp.device, context['gender'], context.get('deformation'),
+                             tuple(context['body_betas']), bool(params.get('is_rhand', True)))
+    return model(hp, go, tr)

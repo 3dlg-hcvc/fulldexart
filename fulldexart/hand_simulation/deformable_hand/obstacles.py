@@ -200,7 +200,11 @@ class GridSDF:
         g = np.stack([gx, gy, gz], 1) / self.spacing
         return (d, g)
 
-    def query_t(self, x):
+    def distance_t(self, x):
+        """Distance with respect to position, without constructing explicit normals."""
+        return self.query_t(x, distance_only=True)[0]
+
+    def query_t(self, x, *, distance_only=False):
         key = (x.device, x.dtype)
         if getattr(self, '_tv', (None,))[0] != key:
             self._tv = (
@@ -211,6 +215,11 @@ class GridSDF:
             )
         V, origin_t, shape = (self._tv[1], self._tv[2], self._tv[3])
         u = (x - origin_t) / self.spacing
+        if distance_only and x.is_cuda:
+            from .grid_interpolation import distance
+            result = distance(u, V)
+            if result is not None:
+                return result, None
         i0 = torch.minimum(torch.clamp(torch.floor(u).long(), min=0), shape - 2)
         t = torch.clamp(u - i0, 0.0, 1.0)
         i, j, k = (i0[:, 0], i0[:, 1], i0[:, 2])
@@ -223,6 +232,8 @@ class GridSDF:
         c0 = c00 * (1 - ty) + c10 * ty
         c1 = c01 * (1 - ty) + c11 * ty
         d = c0 * (1 - tz) + c1 * tz
+        if distance_only:
+            return d, None
         gx = (
             (c[1][0][0] - c[0][0][0]) * (1 - ty) * (1 - tz)
             + (c[1][1][0] - c[0][1][0]) * ty * (1 - tz)

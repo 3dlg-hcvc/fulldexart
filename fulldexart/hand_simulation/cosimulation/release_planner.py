@@ -74,7 +74,7 @@ class ReleasePlanner(ApproachPlanner):
             self._fixed_field2_hi = self.t(np.asarray(o, float) + float(sp_) * (np.array(np.asarray(V).shape) - 1) - 1e-06)
         xf = xc.reshape(-1, 3)
         inb = ((xf >= self._fixed_field2_lo) & (xf <= self._fixed_field2_hi)).all(-1)
-        d = self._fixed_field2.query_t(xf)[0]
+        d = self._fixed_field2.distance_t(xf)
         return torch.where(inb, d, torch.ones_like(d)).reshape(xc.shape[:-1])
 
     def _fixed_only(self, xc):
@@ -306,12 +306,13 @@ class ReleasePlanner(ApproachPlanner):
         def hub(v):
             return torch.where(v < c_h, v * v, 2.0 * c_h * v - c_h * c_h)
 
-        for it in range(iters):
-            frac = it / max(iters - 1, 1)
-            for g in opt.param_groups:
-                g['lr'] = 0.05 + 0.475 * (1 + math.cos(math.pi * frac))
-            w_col = min(w_col_max, w_col_max ** min(1.0, frac / 0.5))
-            opt.zero_grad()
+        # The geometry and per-frame field queries have fixed shapes throughout
+        # this solve. Chord subdivision below depends on the current trajectory.
+        lift = None
+        if c.get('lift_mm') is not None and int(c.get('lift_K', -1)) == K and K > 1:
+            lift = t(np.asarray(c['lift_mm'], float))[1:K]
+
+        def trajectory(Cp, Cr, Cd):
             Toff = torch.einsum('kn,bnd->bkd', Bm, Cp)
             Roff = rodrigues(torch.deg2rad(torch.einsum('kn,bnd->bkd', Bm, Cr)))
             Rall = Roff @ Rb[None]
@@ -335,8 +336,8 @@ class ReleasePlanner(ApproachPlanner):
                     thr(dBp, d0[2], 0.5, mB, gB),
                     thr(dBf, d0[3], tol_f, mB, gB),
                 )
-                if c.get('lift_mm') is not None and int(c.get('lift_K', -1)) == K and (K > 1):
-                    L_ = t(np.asarray(c['lift_mm'], float))[1:K]
+                if lift is not None:
+                    L_ = lift
                     tg_ = torch.clamp(deepest(d0[0], gS)[None] + L_, max=mS)
                     tSp = torch.maximum(tSp, torch.where(L_ > 0, tg_, torch.full_like(tg_, -1000000000.0))[:, gS][None])
             vS = torch.maximum(torch.relu(tSp - dSp), torch.relu(tSf - dSf))
@@ -361,6 +362,20 @@ class ReleasePlanner(ApproachPlanner):
                 ttBp = torch.cat([first(t0B[0]), tBp], 1)
                 ttSf = torch.cat([first(t0S[1]), tSf], 1)
                 ttBf = torch.cat([first(t0B[1]), tBf], 1)
+            return (Rall, pall, comps.detach(), sg.detach(), motion, col, cS, cB,
+                    daSp, daBp, daSf, daBf, ttSp, ttBp, ttSf, ttBf)
+
+        evaluate = self._trajectory_replay(trajectory, (Cp, Cr, Cd), iters)
+        for it in range(iters):
+            frac = it / max(iters - 1, 1)
+            for g in opt.param_groups:
+                g['lr'] = 0.05 + 0.475 * (1 + math.cos(math.pi * frac))
+            w_col = min(w_col_max, w_col_max ** min(1.0, frac / 0.5))
+            opt.zero_grad()
+            (Rall, pall, comps, sg, motion, col, cS, cB,
+             daSp, daBp, daSf, daBf, ttSp, ttBp, ttSf, ttBf) = evaluate(Cp, Cr, Cd)
+            # The subdivision thresholds are stop-gradient outputs.
+            ttSp, ttBp, ttSf, ttBf = (x.detach() for x in (ttSp, ttBp, ttSf, ttBf))
             read_p = lambda x_: self._part_only(x_, pR[:1], pT[:1]) * 1000.0
             read_f = lambda x_: self._fixed_only(x_) * 1000.0
             cSp, wSp = chords(cS, daSp, ttSp, read_p, 0.5)
@@ -373,7 +388,7 @@ class ReleasePlanner(ApproachPlanner):
                 cBf, wBf = chords(cB, daBf, ttBf, read_f, 0.5 * tol_f)
                 col = col + cSf + cBf
                 wF = torch.maximum(wSf, wBf)
-            rate_r = torch.ones(Bn, device=dev, dtype=xs.dtype)
+            rate_r = torch.ones(Bn, device=dev, dtype=cS.dtype)
             if lim_v is not None:
                 Pc_ = torch.cat([ppre[None].expand(Bn, -1, -1), pall, ppost[None].expand(Bn, -1, -1)], 1) * 1000.0
                 st_ = (Pc_[:, 1:] - Pc_[:, :-1]).norm(dim=-1)
@@ -405,8 +420,8 @@ class ReleasePlanner(ApproachPlanner):
             if time.perf_counter() - T0 > budget_s and it > 50:
                 break
         with torch.no_grad():
-            vp = torch.maximum(torch.maximum(torch.relu(tSp - dSp).amax((-1, -2)), torch.relu(tBp - dBp).amax((-1, -2))), wP)
-            vf = torch.maximum(torch.maximum(torch.relu(tSf - dSf).amax((-1, -2)), torch.relu(tBf - dBf).amax((-1, -2))), wF)
+            vp = torch.maximum(torch.maximum(torch.relu(ttSp[:, 1:] - daSp[:, 1:-1]).amax((-1, -2)), torch.relu(ttBp[:, 1:] - daBp[:, 1:-1]).amax((-1, -2))), wP)
+            vf = torch.maximum(torch.maximum(torch.relu(ttSf[:, 1:] - daSf[:, 1:-1]).amax((-1, -2)), torch.relu(ttBf[:, 1:] - daBf[:, 1:-1]).amax((-1, -2))), wF)
             vp = np.nan_to_num(vp.cpu().numpy(), nan=1000000000.0)
             vf = np.nan_to_num(vf.cpu().numpy(), nan=1000000000.0)
             mot = np.nan_to_num(motion.cpu().numpy(), nan=1e18)

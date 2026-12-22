@@ -217,7 +217,7 @@ def _placed(episode, candidate_id, device, hand_side, regrip) -> dict:
     )
 
 
-def fitting_source(episode, candidate_id, output, device, *, hand_side, regrip=None) -> dict:
+def fitting_source(episode, candidate_id, output, device, *, hand_side, regrip=None, placement_cache=None) -> dict:
     """The starting point of the optimization of the template `candidate_id` for the hand `hand_side` (left, right).
 
     `regrip`: dict(contact, axis, thickness): first re-grip the template for a part of this thickness along this axis at this point
@@ -235,8 +235,16 @@ def fitting_source(episode, candidate_id, output, device, *, hand_side, regrip=N
     assets = asset_collection(episode)
     scenario = json.loads((episode / "scenario.json").read_text(encoding="utf-8"))
     policy = (episode_policy(scenario, assets=assets) or {}).get("policy", "default")
+    # Default fits use the same placed template and whole-object field at
+    # every seat. Policies that write a per-candidate asset still run below.
+    cacheable = policy == "default" and placement_cache is not None and regrip is None
+    key = (episode, candidate_id, str(device), hand_side)
+    if cacheable and key in placement_cache:
+        return dict(placement_cache[key])
     source = _placed(episode, candidate_id, device, hand_side, regrip)
     if policy == "default":
+        if cacheable:
+            placement_cache[key] = dict(source)
         return source
     from fulldexart.pipeline.plans import region_sq_fitting as SQ
 

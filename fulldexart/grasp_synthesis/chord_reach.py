@@ -46,20 +46,69 @@ _S6 = ndimage.generate_binary_structure(3, 1)
 _S18 = ndimage.generate_binary_structure(3, 2)
 
 
-def _grow(seed, free, length, pitch):
+def _offset_slices(structure):
+    """Pairs of matching source and destination slices, with no wrap at grid boundaries."""
+    cuts = {0: slice(None), 1: slice(1, None), -1: slice(None, -1)}
+    return [(tuple(cuts[d] for d in delta), tuple(cuts[-d] for d in delta))
+            for delta in np.argwhere(structure) - 1 if np.any(delta)]
+
+
+_NEIGHBOURS = (_offset_slices(_S6), _offset_slices(_S18))
+
+
+def _propagate_cuda(seed, free, steps, device, pitch=None):
+    """Masked dilation. With a pitch, seed contains starting distances instead of a binary mask."""
+    import torch
+
+    mask = torch.as_tensor(free, device=device)
+    initial = torch.as_tensor(seed, device=device)
+    if pitch is None:
+        cur = initial & mask
+    else:
+        dist = initial.masked_fill(~mask, float('inf'))
+        cur = dist <= 0.
+    for k in range(steps):
+        nxt = cur.clone()
+        for dst, src in _NEIGHBOURS[k % 2]:
+            nxt[dst].logical_or_(cur[src])
+        nxt &= mask
+        if pitch is not None:
+            t = (k + 1) * pitch
+            nxt |= dist <= t
+            # Existing reachable distances are already <= t.
+            dist = torch.where(nxt, dist.clamp_max(t), dist)
+        cur = nxt
+    if pitch is None:
+        return cur.cpu().numpy()
+    return dist.masked_fill_(~cur, float('inf')).cpu().numpy()
+
+
+def _grow(seed, free, length, pitch, device="cpu"):
     """The voxels of `free` within `length` (path length through `free`) of `seed`: one voxel per step, face and edge
     neighbours in turn (within about 13 % of the Euclidean path length)."""
+    if str(device).startswith("cuda"):
+        import torch
+        try:
+            return _propagate_cuda(seed, free, int(round(length / pitch)), device)
+        except torch.cuda.OutOfMemoryError:
+            pass  # Large grids can exceed the worker's GPU budget.
     out = seed & free
     for k in range(int(round(length / pitch))):
         out = ndimage.binary_dilation(out, structure=_S18 if k % 2 else _S6, mask=free)
     return out
 
 
-def _path_length(free, start, length, pitch):
+def _path_length(free, start, length, pitch, device="cpu"):
     """Path length through `free` from the seeds (start: each voxel's path length so far, inf where it is no seed), up to
     `length`; inf beyond. One voxel per step, face and edge neighbours in turn; a seed joins once the front reaches its own
     path length (the fine grid continues the coarse grid's paths)."""
     dist = np.where(free, start, np.inf).astype(np.float32)
+    if str(device).startswith("cuda"):
+        import torch
+        try:
+            return _propagate_cuda(dist, free, int(np.ceil(length / pitch)), device, pitch)
+        except torch.cuda.OutOfMemoryError:
+            pass
     cur = dist <= 0.
     for k in range(1, int(np.ceil(length / pitch)) + 1):
         t = k * pitch
@@ -123,7 +172,7 @@ class Reach:
     ball fits) of air an R_ARM ball reaches from outside, so a hand goes into a narrow opening by its own length, not
     through a spout and a kettle's whole body. The box and its pitch stay as without it."""
 
-    def __init__(self, V, F, PV, seed=0, hand=False, arm=False):
+    def __init__(self, V, F, PV, seed=0, hand=False, arm=False, device="cpu"):
         V = np.asarray(V, float); F = np.asarray(F, np.int64); PV = np.asarray(PV, float)
         rng = np.random.default_rng(seed)
         tri = V[F]
@@ -151,9 +200,9 @@ class Reach:
             if self.arm:                               # the palm within a hand's length of where the forearm fits
                 laba, _ = ndimage.label(clear >= R_ARM)
                 ba = _border_ids(laba)
-                palm = np.isfinite(_path_length(palm, np.where(np.isin(laba, ba[ba > 0]), 0., np.inf), L_HAND, self.pc))
+                palm = np.isfinite(_path_length(palm, np.where(np.isin(laba, ba[ba > 0]), 0., np.inf), L_HAND, self.pc, device))
                 del laba
-            self.gc = _path_length(reach_c, np.where(palm, 0., np.inf), L_FINGER, self.pc)
+            self.gc = _path_length(reach_c, np.where(palm, 0., np.inf), L_FINGER, self.pc, device)
             reach_c = np.isfinite(self.gc)
             del labp, palm
         self.dc = (ndimage.distance_transform_edt(~reach_c) * self.pc).astype(np.float32)
@@ -178,12 +227,12 @@ class Reach:
             ok = np.all((i >= 0) & (i < np.array(self.gc.shape)), axis=1)
             g0 = np.zeros(len(centres), np.float32)                       # beyond the coarse box: open air, the hand's
             g0[ok] = self.gc[tuple(i[ok].T)]
-            finger = np.isfinite(_path_length(clear >= R_PAD, g0.reshape(shape), L_FINGER, self.pf))
+            finger = np.isfinite(_path_length(clear >= R_PAD, g0.reshape(shape), L_FINGER, self.pf, device))
             finger = ndimage.binary_dilation(finger, iterations=1)         # one voxel of slack (the EDT's quantisation)
         for k, r in enumerate(RADII):
             free = clear >= r
             if hand:                                   # a tip narrower than a pad: at most L_TIP beyond the finger
-                reach = finger if r >= R_PAD else ndimage.binary_dilation(_grow(finger, free, L_TIP, self.pf), iterations=1)
+                reach = finger if r >= R_PAD else ndimage.binary_dilation(_grow(finger, free, L_TIP, self.pf, device), iterations=1)
             else:
                 lab, _ = ndimage.label(free)
                 ids = np.unique(lab[seed_ & free]); ids = ids[ids > 0]

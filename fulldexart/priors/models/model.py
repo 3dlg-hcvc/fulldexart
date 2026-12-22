@@ -73,6 +73,22 @@ class MoGHead(nn.Module):
             g = self.__dict__["_nll_g"] = Graphed(lambda h_, x_: self.nll(h_, x_), "head_nll")
         return g(h, x)
 
+    def candidate_nll(self, h, candidates):
+        """Score multiple points per hidden state with one mixture per row."""
+        def evaluate(hidden, x):
+            logits, mu, L = self.params(hidden)
+            diff = (x[:, :, None, :] - mu[:, None]).permute(0, 2, 3, 1)
+            z = torch.linalg.solve_triangular(L, diff, upper=False)
+            logdet = torch.log(torch.diagonal(L, dim1=-2, dim2=-1)).sum(-1)
+            comp = -0.5 * (z.permute(0, 3, 1, 2) ** 2).sum(-1) - logdet[:, None] - 0.5 * self.d * math.log(2 * math.pi)
+            return -torch.logsumexp(F.log_softmax(logits, -1)[:, None] + comp, -1)
+
+        graph = self.__dict__.get("_candidate_nll")
+        if graph is None:
+            from fulldexart.priors.models.fastgraph import Graphed
+            graph = self.__dict__["_candidate_nll"] = Graphed(evaluate, "candidate_nll")
+        return graph(h, candidates)
+
     def params(self, h):
         B = h.shape[0]
         p = self.out(h).view(B, self.K, 1 + self.d + self.ntri)
@@ -115,10 +131,44 @@ class MoGHead(nn.Module):
 
     @torch.no_grad()
     def sample(self, h, temperature: float = 1.0):
-        logits, mu, L = self._params_fast(h)
+        if (h.is_cuda and h.dtype == torch.float32 and torch.is_tensor(temperature)
+                and not torch.is_autocast_enabled() and not torch.cuda.is_current_stream_capturing()):
+            return self._sample_cuda(h, temperature)
+        return self._sample_params(*self._params_fast(h), temperature)
+
+    def _draw_cuda(self, hidden, temp, code, validate):
+        """A mixture draw suitable for capture, in the eager generator order."""
+        from fulldexart.priors.models import fastsample
+
+        noise = hidden.new_empty((len(hidden), self.K)).exponential_(1)
+        eps = torch.randn(len(hidden), self.d, 1, device=hidden.device)
+        logits, mu, L = self.params(hidden)
+        p, status = fastsample._prep_logits(logits / self.logit_T, code, validate)
+        k = (p / noise).argmax(-1)
+        idx = torch.arange(len(hidden), device=hidden.device)
+        out = mu[idx, k] + (L[idx, k] @ (eps * temp)).squeeze(-1)
+        return self._pick(logits, mu, temp, out), status
+
+    def _sample_cuda(self, h, temperature):
+        from fulldexart.priors.models.fastgraph import Graphed
+        from fulldexart.priors.models import fastsample
+
+        validate = bool(torch.distributions.Distribution._validate_args)
+        key = (self.t0, self.logit_T, validate)
+        cache = self.__dict__.setdefault("_sample_graphs", {})
+        if key not in cache:
+            def draw(hidden, temp, code):
+                return self._draw_cuda(hidden, temp, code, validate)
+            cache[key] = Graphed(draw, "mixture_draw", uses_rng=True)
+        code = fastsample._code(h.device)
+        out, status = cache[key](h, temperature, code)
+        code.copy_(status)
+        return out
+
+    def _sample_params(self, logits, mu, L, temperature):
         k = cat_logits(logits / self.logit_T)                           # (no host syncs)
-        idx = torch.arange(h.shape[0], device=h.device)
-        eps = torch.randn(h.shape[0], self.d, 1, device=h.device) * temperature
+        idx = torch.arange(mu.shape[0], device=mu.device)
+        eps = torch.randn(mu.shape[0], self.d, 1, device=mu.device) * temperature
         return self._pick(logits, mu, temperature, mu[idx, k] + (L[idx, k] @ eps).squeeze(-1))
 
     @torch.no_grad()
@@ -156,19 +206,34 @@ class MoGHead(nn.Module):
         return out
 
     @torch.no_grad()
-    def sample_given(self, h, x, known, temperature=1.0):
+    def sample_given(self, h, x, known, temperature=1.0, *, return_log_marginal=False, all_known=False):
         """Sample with the dims `known` (B,d) bool fixed to x (B,d): the exact conditional of the mixture (component
         weights reweighted by the marginal of the known dims, Gaussian conditioning within each component).
-        temperature: float or (B,1,1)."""
-        out = self.sample(h, temperature)
-        if not bool(known.any()):
-            return out
-        out = torch.where(known, x, out)
+        temperature: float or (B,1,1). With return_log_marginal also return the density in log space.
+        all_known is a shortcut when the caller already checked the entire mask on the host."""
+        # Keep the unconditional draw even for fully pinned rows so the RNG
+        # stream is identical. The decoder also needs the observed log density.
         logits, mu, L = self._params_fast(h)
+        out = self._sample_params(logits, mu, L, temperature)
+        if all_known:
+            # No conditioning solve or mask grouping for fully prescribed blocks.
+            if not return_log_marginal:
+                return x.clone()
+            Co = torch.linalg.cholesky(L @ L.transpose(-1, -2))
+            diff = x[:, None] - mu
+            z = torch.linalg.solve_triangular(Co, diff[..., None], upper=False)[..., 0]
+            ll = -0.5 * (z ** 2).sum(-1) - torch.log(torch.diagonal(Co, dim1=-2, dim2=-1)).sum(-1)
+            marginal = torch.logsumexp(F.log_softmax(logits, -1) + (ll - 0.5 * self.d * math.log(2 * math.pi)), -1)
+            return x.clone(), marginal
+        if return_log_marginal:
+            marginal = h.new_zeros(h.shape[0])
+        if not bool(known.any()):
+            return (out, marginal) if return_log_marginal else out
+        out = torch.where(known, x, out)
         S = L @ L.transpose(-1, -2)
         T = temperature if torch.is_tensor(temperature) else torch.full((h.shape[0], 1, 1), float(temperature), device=h.device)
         for pat in torch.unique(known, dim=0):
-            if not bool(pat.any()) or bool(pat.all()):
+            if not bool(pat.any()) or (not return_log_marginal and bool(pat.all())):
                 continue
             rows = (known == pat).all(-1).nonzero()[:, 0]
             o, u = pat.nonzero()[:, 0], (~pat).nonzero()[:, 0]
@@ -177,7 +242,13 @@ class MoGHead(nn.Module):
             Co = torch.linalg.cholesky(S_r[..., o[:, None], o])
             z = torch.linalg.solve_triangular(Co, diff[..., None], upper=False)[..., 0]
             ll = -0.5 * (z ** 2).sum(-1) - torch.log(torch.diagonal(Co, dim1=-2, dim2=-1)).sum(-1)
-            post = F.log_softmax(logits[rows], -1) + ll
+            log_weights = F.log_softmax(logits[rows], -1)
+            if return_log_marginal:
+                # Preserve log_marginal's order of operations.
+                marginal[rows] = torch.logsumexp(log_weights + (ll - 0.5 * len(o) * math.log(2 * math.pi)), -1)
+            if not len(u):
+                continue
+            post = log_weights + ll
             k = cat_logits(post)                                         # (no host syncs)
             ar = torch.arange(len(rows), device=h.device)
             Suo = S_r[ar, k][:, u[:, None], o]                                          # (R,nu,no)
@@ -192,7 +263,7 @@ class MoGHead(nn.Module):
                 mu_all = mu_r[..., u] + (Aall @ diff[..., None])[..., 0]                  # (R,K,nu)
                 val = self._pick(post, mu_all, T[rows], val)
             out[rows[:, None], u[None]] = val
-        return out
+        return (out, marginal) if return_log_marginal else out
 
 
 class BlockAR(nn.Module):

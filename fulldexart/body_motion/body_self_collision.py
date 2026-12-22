@@ -132,15 +132,14 @@ class BodySelfCollision:
         active = (distance.detach() < float(band)).to(source.dtype)
         return torch.relu(-signed) * active
 
-    def _surfaces(self, vertices):
-        return {name: self._surface(vertices, name) for name in self.surface_faces}
-
-    def penetration_depths(self, vertices):
+    def penetration_depths(self, vertices, keep=None):
         import torch
 
-        surfaces = self._surfaces(vertices)
+        pairs = self.pairs if keep is None else [self.pairs[i] for i in keep]
+        names = {name for pair in pairs for name in pair}
+        surfaces = {name: self._surface(vertices, name) for name in self.surface_faces if name in names}
         out = []
-        for a, b in self.pairs:
+        for a, b in pairs:
             (left, left_normal) = surfaces[a]
             (right, right_normal) = surfaces[b]
             out.append(

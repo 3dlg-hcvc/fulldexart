@@ -51,9 +51,36 @@ def visible_gpus(device='cuda:0'):
     return gpus[first:first + 1] if first else gpus
 
 
+def cpu_capacity():
+    """Logical CPUs available to automatic workers, including inherited cgroup v2 caps."""
+    cpus = len(os.sched_getaffinity(0))
+    root = Path('/sys/fs/cgroup')
+    try:
+        groups = Path('/proc/self/cgroup').read_text().splitlines()
+    except OSError:
+        return cpus
+    for line in groups:
+        if not line.startswith('0::'):
+            continue
+        folder = root / line[3:].lstrip('/')
+        if '..' in folder.parts:
+            folder = root
+        while True:
+            try:
+                quota, period = (folder / 'cpu.max').read_text().split()
+                if quota != 'max' and int(period) > 0:
+                    cpus = min(cpus, max(1, int(quota) // int(period)))
+            except (OSError, ValueError):
+                pass
+            if folder == root:
+                break
+            folder = folder.parent
+    return cpus
+
+
 def fitting_jobs(ram_gb, cores=1):
     """How many jobs fit into the free main memory and on the CPU cores: at least one."""
-    return max(1, min(int(PLANNED * free_ram_gb() / ram_gb), len(os.sched_getaffinity(0)) // cores))
+    return max(1, min(int(PLANNED * free_ram_gb() / ram_gb), cpu_capacity() // cores))
 
 
 def out_of_memory(code):
@@ -67,16 +94,26 @@ class Pool:
     def __init__(self, at_once='auto', device='cuda:0', *, ram_gb, gpu_gb, cores=1):
         gpus = visible_gpus(device)
         room = [PLANNED * free / gpu_gb for _name, free in gpus]
-        if at_once == 'auto':
+        automatic = at_once == 'auto'
+        if automatic:
             at_once = min(sum(int(x) for x in room), fitting_jobs(ram_gb, cores))
         self.at_once = max(1, int(at_once))
-        taken = []                                         # the GPU of each place: the one with the most room left
+        taken = []
+        counts = [0] * len(gpus)
         for _ in range(self.at_once):
-            taken.append(max(range(len(gpus)), key=lambda k: room[k] - taken.count(k)))
+            # Free memory limits concurrency but does not measure GPU speed.
+            # Spread automatic jobs across devices that can fit another job.
+            available = [k for k in range(len(gpus)) if counts[k] < int(room[k])]
+            if automatic and available:
+                k = min(available, key=lambda i: (counts[i], -room[i]))
+            else:
+                k = max(range(len(gpus)), key=lambda i: room[i] - counts[i])
+            taken.append(k)
+            counts[k] += 1
         self._places = queue.Queue()
         for k in taken:
             name, free = gpus[k]
-            self._places.put({'CUDA_VISIBLE_DEVICES': name, GPU_SHARE: str(PLANNED * free / taken.count(k))})
+            self._places.put({'CUDA_VISIBLE_DEVICES': name, GPU_SHARE: str(PLANNED * free / counts[k])})
         self._threads = ThreadPoolExecutor(self.at_once)
 
     def map(self, job, items):

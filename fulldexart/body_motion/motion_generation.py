@@ -411,7 +411,7 @@ def free_arm_select(e, st, d, part_T, prior, swings=(-30, -20, -10, 0, 10, 20, 3
     ids = np.nonzero(np.isin(dom, [sh_j, el_j, wr_j] + fg))[0]
     P = V[:, ids].reshape(-1, 3)
     (lo, hi) = (P.min(0) - 0.3, P.max(0) + 0.3)
-    sdf = SO.SceneSDF(SO.episode_solids(e.E, lo, hi, part_T=part_T, leg_fill=e.leg_fill), e.floor, lo, hi, pitch=0.01)
+    sdf = SO.SceneSDF(SO.episode_solids(e.E, lo, hi, part_T=part_T, leg_fill=e.leg_fill), e.floor, lo, hi, pitch=0.01, build_device=e.dev)
     with torch.no_grad():
         dsc = sdf(torch.tensor(P, dtype=torch.float32)).cpu().numpy().reshape(len(cands), -1)
     pen = (np.clip(-dsc, 0.0, None) * 100) ** 2
@@ -428,7 +428,7 @@ def free_arm_select(e, st, d, part_T, prior, swings=(-30, -20, -10, 0, 10, 20, 3
         or (b_ in arms_ and a_ in ("torso", "l_leg_upper", "r_leg_upper"))
     ]
     with torch.no_grad():
-        dp = sc.penetration_depths(torch.tensor(V, dtype=torch.float32))[:, keep] * 100
+        dp = sc.penetration_depths(torch.tensor(V, dtype=torch.float32), keep) * 100
         self_s = dp.topk(min(8, dp.shape[-1]), dim=-1).values.pow(2).mean(-1).sum(-1).cpu().numpy()
         pst = [e.prior_state(dict(s_, smplx_joints=J[k]), d) for (k, s_) in enumerate(states)]
         goz = torch.tensor(np.stack([p_["global_orient"] for p_ in pst]), dtype=torch.float32)
@@ -538,7 +538,7 @@ def free_arm_world(e, keys, ref=None, keep_own=False):
     for k_, (_, pT) in enumerate(keys):
         (lo, hi) = (J0[k_, sh_j] - 1.0, J0[k_, sh_j] + 1.0)
         sdfs.append(
-            SO.SceneSDF(SO.episode_solids(e.E, lo, hi, part_T=pT, leg_fill=e.leg_fill), e.floor, lo, hi, pitch=0.01)
+            SO.SceneSDF(SO.episode_solids(e.E, lo, hi, part_T=pT, leg_fill=e.leg_fill), e.floor, lo, hi, pitch=0.01, build_device=e.dev)
         )
     sc = BodySelfCollision(e.model, e.betas, device="cpu", deterministic=e.deterministic)
     arms_ = {"left": ("l_arm_upper", "l_arm_lower", "l_hand"), "right": ("r_arm_upper", "r_arm_lower", "r_hand")}[
@@ -565,7 +565,7 @@ def free_arm_world(e, keys, ref=None, keep_own=False):
                 scn[k_] = max(scn[k_], (float(e.floor) - float(V[k_, ids, 1].min())) * 1000)
         with torch.no_grad():
             slf = (
-                (sc.penetration_depths(torch.tensor(V, dtype=torch.float32))[:, keep].amax((1, 2)) * 1000).cpu().numpy()
+                (sc.penetration_depths(torch.tensor(V, dtype=torch.float32), keep).amax((1, 2)) * 1000).cpu().numpy()
             )
         if (scn <= 5.0).all() and (slf <= 10.0).all():
             return (
@@ -601,7 +601,7 @@ def free_arm_world(e, keys, ref=None, keep_own=False):
             )
         with torch.no_grad():
             slf = (
-                (sc.penetration_depths(torch.tensor(V, dtype=torch.float32))[:, keep].amax((1, 2)) * 1000)
+                (sc.penetration_depths(torch.tensor(V, dtype=torch.float32), keep).amax((1, 2)) * 1000)
                 .cpu()
                 .numpy()
                 .reshape(len(cs), nk)
@@ -665,7 +665,7 @@ def clear_relaxed_shoulder(e):
     ]
     (V, _) = e.fk(states)
     with torch.no_grad():
-        pen = sc.penetration_depths(torch.tensor(np.asarray(V, np.float32)))[:, keep].amax(-1).amax(-1).numpy() * 1000
+        pen = sc.penetration_depths(torch.tensor(np.asarray(V, np.float32)), keep).amax(-1).amax(-1).numpy() * 1000
     ok = [d for (d, p_) in zip(angles, pen) if p_ < 1.0]
     chosen = float(ok[0]) if ok else float(angles[int(np.argmin(pen))])
     return (
@@ -1430,7 +1430,7 @@ def head_scene_depth(e, go_z, body_pose, pelvis_z, d, part_i=None):
         if key is None
         else SO.episode_solids(e.E, lo, hi, part_T=e.M[key], leg_fill=e.leg_fill)
     )
-    return float(SO.SceneSDF(sols, e.floor, lo, hi).depth(X).max()) if sols else 0.0
+    return float(SO.SceneSDF(sols, e.floor, lo, hi, build_device=e.dev).depth(X).max()) if sols else 0.0
 
 
 def bake_gaze_clear(e, go_z, body_pose, pelvis_z, target, rot, d, part_i=None):
@@ -2217,10 +2217,10 @@ def build_window(e, a):
             cy = e.to_y(np.asarray(start, np.float64)[None] + np.array([0.0, 0.0, d_c]))[0]
             (lo_r, hi_r) = (cy - np.array([1.2, 1.4, 1.2]), cy + np.array([1.2, 1.2, 1.2]))
             room_r = SO.SceneSDF(
-                SO.episode_solids(e.E, lo_r, hi_r, part_T=e.M[0], leg_fill=e.leg_fill), e.floor, lo_r, hi_r, pitch=0.02
+                SO.episode_solids(e.E, lo_r, hi_r, part_T=e.M[0], leg_fill=e.leg_fill), e.floor, lo_r, hi_r, pitch=0.02, build_device=e.dev
             )
             room_l = SO.SceneSDF(
-                SO.episode_solids(e.E, lo_r, hi_r, part_T=e.M[-1], leg_fill=e.leg_fill), e.floor, lo_r, hi_r, pitch=0.02
+                SO.episode_solids(e.E, lo_r, hi_r, part_T=e.M[-1], leg_fill=e.leg_fill), e.floor, lo_r, hi_r, pitch=0.02, build_device=e.dev
             )
 
             def _with_room(room):
@@ -2831,11 +2831,11 @@ def generator_scene(e, bw, device="cpu", lead=0, room=True):
     moving = [c_ for c_ in allc if c_.name.endswith("@moved")]
     d = float(np.median([e.d_seed, e.d_closed, e.d_open]))
     o = lo_z + 0.01 - np.array([0.0, 0.0, d])
-    (g_fix, n_fix) = SO._grid(fixed, lo_z, shape, 0.02, e.floor)
+    (g_fix, n_fix) = SO._grid(fixed, lo_z, shape, 0.02, e.floor, device)
     parts = [GridSDF(g_fix, o, 0.02, device=device)]
     info = dict(shape=list(shape), pitch=0.02, d=round(d, 4), voxels_fixed=n_fix, fixed=len(fixed), moving=len(moving))
     if moving:
-        (g_mv, n_mv) = SO._grid(moving, lo_z, shape, 0.02, e.floor)
+        (g_mv, n_mv) = SO._grid(moving, lo_z, shape, 0.02, e.floor, device)
         Am = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, -e.floor], [0, 0, 0, 1]], np.float64)
         Sd = np.eye(4)
         Sd[2, 3] = -d
@@ -2859,7 +2859,7 @@ def generator_scene(e, bw, device="cpu", lead=0, room=True):
                 )
                 if c_.name.endswith("@moved")
             ]
-            (g_ld, n_ld) = SO._grid(sw, lo_z, shape, 0.02, e.floor)
+            (g_ld, n_ld) = SO._grid(sw, lo_z, shape, 0.02, e.floor, device)
             away = np.eye(4)
             away[2, 3] = 100.0
             pose_l = np.stack([pose[f] if int(np.clip(f - f_c, 0, n - 1)) + lead <= n - 1 else away for f in range(F)])
@@ -2872,22 +2872,27 @@ def generator_scene(e, bw, device="cpu", lead=0, room=True):
 BODY_FLOOR_MM = 40.0
 
 
-def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, grid_room=False):
-    seq = {k: np.array(out[k], np.float32) for k in ("global_orient", "body_pose", "pelvis")}
-    F = len(seq["global_orient"])
-    (go, bp, tl) = to_subject(e, seq, dvec)
-    (V, _) = e.fk(
+def _sample_geometry(e, o, dvec):
+    (go_s, bp_s, tl_s) = to_subject(
+        e, {k_: np.asarray(o[k_], np.float32) for k_ in ("global_orient", "body_pose", "pelvis")}, dvec
+    )
+    return e.fk(
         [
             dict(
-                global_orient=go[f],
-                body_pose=bp[f],
-                transl=tl[f],
+                global_orient=go_s[f],
+                body_pose=bp_s[f],
+                transl=tl_s[f],
                 left_hand_pose=e.seed["left_hand_pose"],
                 right_hand_pose=e.seed["right_hand_pose"],
             )
-            for f in range(F)
+            for f in range(len(go_s))
         ]
     )
+
+
+def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, grid_room=False):
+    V, Js = _sample_geometry(e, out, dvec)
+    F = len(V)
     if not hasattr(e, "_barriers"):
         e._barriers = PM.build_barriers(e)
     (mv, fo) = e._barriers
@@ -2896,10 +2901,17 @@ def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, gr
         dep_fixed = fo.depths(Vt).amax(-1).cpu().numpy() * 1000
         art_idx = np.clip(np.arange(F) - f_c, 0, n - 1)
         sampled = np.asarray(list(mv.samples["selected_frames"]))
-        dep_moving = np.zeros(F)
-        for f in range(F):
-            b = int(np.argmin(np.abs(sampled - art_idx[f])))
-            dep_moving[f] = float(mv.barriers[b].penetration(Vt[f, mv.proxy_ids], margin=0.0).amax()) * 1000
+        # Frames before and after manipulation share the endpoint transforms.
+        # Keep the first nearest sample on ties, as in the per-frame argmin.
+        indices = np.abs(art_idx[:, None] - sampled).argmin(axis=1)
+        proxy = Vt[:, mv.proxy_ids]
+        moving = Vt.new_empty(F)
+        for b in np.unique(indices):
+            rows = torch.as_tensor(np.flatnonzero(indices == b), device=Vt.device)
+            points = proxy[rows].reshape(-1, 3)
+            depths = mv.barriers[b].penetration(points, margin=0.0)
+            moving[rows] = depths.reshape(len(rows), -1).amax(1)
+        dep_moving = moving.cpu().numpy().astype(np.float64) * 1000
     d = np.maximum(dep_fixed, dep_moving)
     scene = None
     try:
@@ -2910,20 +2922,7 @@ def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, gr
             e._scene_field = SEC.build_environment_field(e.E, (lo, hi), device=dev, use_cache=True)
         with torch.no_grad():
             dep = e._scene_field.penetration(Vt.reshape(-1, 3), margin=0.0).reshape(F, -1).cpu().numpy() * 1000
-        Js_ = np.asarray(
-            e.fk(
-                [
-                    dict(
-                        global_orient=go[f],
-                        body_pose=bp[f],
-                        transl=tl[f],
-                        left_hand_pose=e.seed["left_hand_pose"],
-                        right_hand_pose=e.seed["right_hand_pose"],
-                    )
-                    for f in range(F)
-                ]
-            )[1]
-        )
+        Js_ = np.asarray(Js)
         Vn = np.asarray(V)
         arm = np.zeros(dep.shape, bool)
         for j, r_ in ((18, 0.12), (19, 0.12), (20, 0.2), (21, 0.2)):
@@ -2932,18 +2931,6 @@ def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, gr
         scene_arms = np.where(arm, dep, 0.0).max(1)
     except Exception as exc:
         print(f"not computed: a sample's scene penetration ({type(exc).__name__}: {exc})", flush=True)
-    (_, Js) = e.fk(
-        [
-            dict(
-                global_orient=go[f],
-                body_pose=bp[f],
-                transl=tl[f],
-                left_hand_pose=e.seed["left_hand_pose"],
-                right_hand_pose=e.seed["right_hand_pose"],
-            )
-            for f in range(F)
-        ]
-    )
     floor = np.clip(e.floor - np.asarray(Js)[:, FOOT_JOINTS, 1].min(1), 0.0, None) * 1000
     body_floor = np.clip(e.floor - np.asarray(V)[..., 1].min(1), 0.0, None) * 1000
     (bal_n, bal_max) = (None, None)
@@ -2958,23 +2945,13 @@ def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, gr
         try:
             (scene_g, d_g) = grid
             Vn = np.asarray(V, np.float32)
-            Js_g = np.asarray(
-                e.fk(
-                    [
-                        dict(
-                            global_orient=go[f],
-                            body_pose=bp[f],
-                            transl=tl[f],
-                            left_hand_pose=e.seed["left_hand_pose"],
-                            right_hand_pose=e.seed["right_hand_pose"],
-                        )
-                        for f in range(F)
-                    ]
-                )[1]
-            )
-            arm_g = np.zeros(Vn.shape[:2], bool)
-            for j, r_ in ((18, 0.12), (19, 0.12), (20, 0.2), (21, 0.2)):
-                arm_g |= np.linalg.norm(Vn - Js_g[:, [j]], axis=-1) < r_
+            if scene is not None and Vn.dtype == np.asarray(V).dtype:
+                arm_g = arm
+            else:
+                Js_g = np.asarray(Js)
+                arm_g = np.zeros(Vn.shape[:2], bool)
+                for j, r_ in ((18, 0.12), (19, 0.12), (20, 0.2), (21, 0.2)):
+                    arm_g |= np.linalg.norm(Vn - Js_g[:, [j]], axis=-1) < r_
             Pg = np.stack([Vn[..., 0], -Vn[..., 2], Vn[..., 1] - e.floor - d_g], -1)
             gd = next(iter(scene_g.parts)).g.device
             with torch.no_grad():
@@ -2989,7 +2966,7 @@ def object_penetration(e, out, dvec, f_c, n, dev, bal_frames=None, grid=None, gr
                 )
             dep_g = np.where(arm_g, 0.0, np.clip(-sd_g, 0.0, None)).max(1) * 1000
             if grid_room and scene is not None:
-                dep_g = np.maximum(dep_g, np.where(arm, 0.0, dep).max(1))
+                dep_g = np.maximum(dep_g, scene)
             (grid_n, grid_max) = (int((dep_g > 3.0).sum()), round(float(dep_g.max()), 1))
         except Exception as exc:
             print(f"not computed: a sample's penetration on the scene grid ({type(exc).__name__}: {exc})", flush=True)
@@ -3719,6 +3696,19 @@ def obj_body_depths(J, setup, side, hold=None):
     return out
 
 
+def _ik_replay(fn, sample, label):
+    """Capture the fixed-shape forward and backward kernels of a single IK solve."""
+    try:
+        with torch.cuda.device(sample.device):
+            replay = torch.cuda.make_graphed_callables(fn, (sample,), num_warmup_iters=2)
+            # Captured kernels reference fixed buffers owned by the closure.
+            replay.eager = fn
+            return replay
+    except RuntimeError as exc:
+        print(f"IK {label} running eagerly ({str(exc).splitlines()[0]})", flush=True)
+        return fn
+
+
 def arm_ik_smooth(
     e,
     go,
@@ -3843,7 +3833,7 @@ def arm_ik_smooth(
         self_keep = _self_pair_keep(sc_self.pairs)
 
         def self_pen(V_):
-            dp_ = sc_self.penetration_depths(V_)[:, self_keep] * 100
+            dp_ = sc_self.penetration_depths(V_, self_keep) * 100
             return (dp_.topk(min(8, dp_.shape[-1]), dim=-1).values.pow(2).mean(-1).sum(-1), dp_.amax((-1, -2)))
 
     (go_t, tl_t) = (T(go), T(tl))
@@ -4528,21 +4518,59 @@ def arm_ik_smooth(
         o_[:, hd_idx_] = torch.einsum("fg,gsc->fsc", tr_W, d_[:, hd_idx_])
         return o_ if fix_m_ is None else o_ * fix_m_
 
+    # Shape, expression and both hands stay fixed throughout this solve.
+    # The losses only read skeletal joints (0..54), never face landmarks.
+    from fulldexart.body_motion.key_poses_gpu import _LeanSMPLX
+
+    ik_geometry = _LeanSMPLX(
+        e.model, e.betas, prep["left_hand_pose"].reshape(-1, 45).expand(F, -1),
+        prep["right_hand_pose"].reshape(-1, 45).expand(F, -1), ordered=True,
+    )
+
+    def geometry(pose):
+        result = ik_geometry(pose, go_t, tl_t)
+        return result.vertices, result.joints
+
+    def energy(pose):
+        return prior.energy(goz, pose.reshape(F, 63), hh, ctx)
+
+    def self_loss(vertices):
+        return self_pen(vertices)[0].sum()
+
+    if base.is_cuda and steps >= 50 and not torch.cuda.is_current_stream_capturing():
+        from fulldexart.body_motion.key_poses_gpu import _PriorEnergy
+
+        sample = base.detach().clone().requires_grad_()
+        geometry = _ik_replay(geometry, sample, "body geometry")
+        if sc_self is not None:
+            sample_vertices = o0.vertices.detach().clone().requires_grad_()
+            self_loss = _ik_replay(self_loss, sample_vertices, "self collision")
+        if use_prior:
+            # The standard prior reads CUDA indices on the host. Use the same
+            # capture-safe implementation as key pose fitting after checking it.
+            fast_prior = _PriorEnergy(prior, dev)
+
+            def fast_energy(pose):
+                return fast_prior.energy(goz, pose.reshape(F, 63), hh, ctx)
+
+            if torch.equal(energy(sample), fast_energy(sample)):
+                energy = _ik_replay(fast_energy, sample, "pose prior")
+
     opt = torch.optim.Adam([delta_p], lr=0.003)
     for it_ in range(steps):
         delta = eff_(delta_p)
         if lr_anneal > 0 and it_ >= steps - lr_anneal:
             opt.param_groups[0]["lr"] = 0.003 * (steps - it_) / float(lr_anneal)
         pose = base.index_add(1, slot, delta)
-        o = e.body_geometry(pose.reshape(F, 63), go_t, tl_t, prep, return_verts=True)
-        loss = w_hand * ((o.vertices[f_c : f_o + 1][:, rid][:, hand_only] - tgt) * 100).pow(2).sum(-1).mean(-1).sum()
+        vertices, joints = geometry(pose)
+        loss = w_hand * ((vertices[f_c : f_o + 1][:, rid][:, hand_only] - tgt) * 100).pow(2).sum(-1).mean(-1).sum()
         l_hand_ = loss.detach() if trace is not None else None
         if w_hand_rot > 0:
-            Vp_ = o.vertices[f_c : f_o + 1][:, rid][:, palm_only]
+            Vp_ = vertices[f_c : f_o + 1][:, rid][:, palm_only]
             Vp_ = Vp_ - Vp_.mean(1, keepdim=True)
             loss = loss + w_hand_rot * ((Vp_ - tp_pc).pow(2).sum(-1).mean(-1) / tp_r2).sum()
         if tap_f and tap_shape_w is not None:
-            dV_ = (o.vertices[tap_fi][:, rid][:, palm_only] - tap_tt) * 100
+            dV_ = (vertices[tap_fi][:, rid][:, palm_only] - tap_tt) * 100
             dC_ = dV_.mean(1, keepdim=True)
             se_ = (dV_ - dC_).pow(2).sum(-1).mean(-1)
             sh_ = tap_sw * se_
@@ -4563,7 +4591,7 @@ def arm_ik_smooth(
             loss = (
                 loss
                 + w_hand
-                * (tap_ww * ((o.vertices[tap_fi][:, rid][:, palm_only] - tap_tt) * 100).pow(2).sum(-1).mean(-1)).sum()
+                * (tap_ww * ((vertices[tap_fi][:, rid][:, palm_only] - tap_tt) * 100).pow(2).sum(-1).mean(-1)).sum()
             )
         if wp_on:
             loss = loss + w_wrist_prior * (wp_m * wp_energy(pose[:, wj - 1])).sum()
@@ -4579,9 +4607,9 @@ def arm_ik_smooth(
                     loss
                     + 2.0
                     * w_arm_people
-                    * ((1.0 - wp_m) * WP_ia.arm_energy_t(o.joints[:, sh_ia], o.joints[:, el_ia], o.joints[:, wj])).sum()
+                    * ((1.0 - wp_m) * WP_ia.arm_energy_t(joints[:, sh_ia], joints[:, el_ia], joints[:, wj])).sum()
                 )
-        loss = loss + w_keep * (w_keep_f * ((o.joints[:, kj_] - keep0) * 100).pow(2).sum(-1).mean(-1)).sum()
+        loss = loss + w_keep * (w_keep_f * ((joints[:, kj_] - keep0) * 100).pow(2).sum(-1).mean(-1)).sum()
         loss = loss + w_dev * delta.pow(2).sum() + w_vel * (delta[1:] - delta[:-1]).pow(2).sum()
         if sp_idx_:
             loss = loss + w_dev * (spine_mult - 1.0) * delta[:, sp_idx_].pow(2).sum()
@@ -4595,24 +4623,25 @@ def arm_ik_smooth(
         hyp = torch.relu(-sgn * (base[:, ELBOW_SLOT[e.side], 1] + delta[:, el, 1]))
         loss = loss + w_hyper * torch.relu(hyp - hyp_ok).pow(2).sum()
         if use_prior:
-            loss = loss + w_prior * (prior.energy(goz, pose.reshape(F, 63), hh, ctx) - E0).sum()
+            prior_loss = w_prior * (energy(pose) - E0).sum()
+            loss = loss + prior_loss
         if sc_self is not None:
-            loss = loss + w_self * self_pen(o.vertices)[0].sum()
+            loss = loss + w_self * self_loss(vertices)
         if sc_scene is not None:
-            loss = loss + w_scene * sc_scene(o.vertices)[0]
+            loss = loss + w_scene * sc_scene(vertices)[0]
         if rel_room is not None:
-            loss = loss + w_release_room * rel_room(o.vertices)[0]
+            loss = loss + w_release_room * rel_room(vertices)[0]
         if rel_sup is not None:
-            loss = loss + w_release_support * rel_sup(o.vertices)[0]
+            loss = loss + w_release_support * rel_sup(vertices)[0]
         if ob_pen is not None:
-            loss = loss + w_obj * ob_pen(o.joints)[0]
+            loss = loss + w_obj * ob_pen(joints)[0]
         if idle_pen is not None:
-            loss = loss + w_idle * idle_pen(o.vertices)[0]
+            loss = loss + w_idle * idle_pen(vertices)[0]
         if w_speed > 0:
-            v_ = (o.joints[1:, both_w] - o.joints[:-1, both_w]).norm(dim=-1) * fps
+            v_ = (joints[1:, both_w] - joints[:-1, both_w]).norm(dim=-1) * fps
             loss = loss + w_speed * (cap_on_v * torch.relu(v_ - v_cap).pow(2)).sum()
         if w_acc_cap > 0:
-            Jw_ = o.joints[:, both_w]
+            Jw_ = joints[:, both_w]
             a_ = (Jw_[2:] - 2 * Jw_[1:-1] + Jw_[:-2]).norm(dim=-1) * fps * fps
             loss = loss + w_acc_cap * (cap_on_a * torch.relu(a_ - a_cap).pow(2)).sum()
         if w_jerk > 0:
@@ -4634,18 +4663,18 @@ def arm_ik_smooth(
                 it_,
                 float(loss.detach()),
                 float(l_hand_),
-                J=o.joints[:, :22].detach().cpu().numpy() if it_ % 50 == 0 or it_ == steps - 1 else None,
+                J=joints[:, :22].detach().cpu().numpy() if it_ % 50 == 0 or it_ == steps - 1 else None,
             )
         if trunk_own and hd_idx_ and (sc_scene is not None):
             dt_ = delta[:, hd_idx_]
             l_t_ = (
-                w_scene * sc_scene(o.vertices, head_only=True)[0]
+                w_scene * sc_scene(vertices, head_only=True)[0]
                 + w_dev * head_mult * dt_.pow(2).sum()
                 + w_vel * (dt_[1:] - dt_[:-1]).pow(2).sum()
                 + w_acc * (dt_[2:] - 2 * dt_[1:-1] + dt_[:-2]).pow(2).sum()
             )
             if use_prior:
-                l_t_ = l_t_ + w_prior * (prior.energy(goz, pose.reshape(F, 63), hh, ctx) - E0).sum()
+                l_t_ = l_t_ + prior_loss
             g_t_ = torch.autograd.grad(l_t_, delta_p, retain_graph=True)[0]
             opt.zero_grad()
             loss.backward()
@@ -5003,7 +5032,8 @@ def part_gravity_load(e):
     off = np.cumsum([0] + [len(v_) for (v_, f_) in meshes])
     F = np.concatenate([f_ + o_ for ((v_, f_), o_) in zip(meshes, off)])
     tm = trimesh.Trimesh(V, F, process=False)
-    vol = float(tm.voxelized(0.005).fill().volume)
+    from fulldexart.body_motion.part_volume import filled_volume
+    vol = filled_volume(tm, 0.005)
     obb = tm.bounding_box_oriented
     ext = np.asarray(obb.primitive.extents, float)
     axes = np.asarray(obb.primitive.transform, float)[:3, :3]
@@ -5427,18 +5457,32 @@ def hand_loop_interleave(e, a, go, bp, tl, lh, rh, side, link, dev, out_dir, f_c
                         base[f_rv, j_rv] = base[f_rv, j_rv] + 2.0 * np.pi * k_rv * u_rv
     deltas = np.zeros((F, len(e.slots), 3))
 
-    def fk1(f, d):
-        pose = T_(base[f]).clone()
-        pose[slots] = pose[slots] + d
-        o = e.body_geometry(
-            pose.reshape(1, 63),
-            T_(go[f][None]),
-            T_(tl[f][None]),
-            dict(model=e.model, betas=e.betas, left_hand_pose=T_(lh[f][None]), right_hand_pose=T_(rh[f][None])),
-            return_verts=True,
-        )
-        return (o.vertices[0, rid][palm], o.joints[0])
+    from fulldexart.body_motion.key_poses_gpu import _LeanSMPLX
 
+    # All solves share the same shape. Update the frame buffers in place so
+    # both the predictor and the correction graph see the current hand poses.
+    frames = [T_(x) for x in (base, go, tl, lh, rh)]
+    active = [x[:1].clone() for x in frames]
+    pose0, orient, translation, left, right = active
+    body = _LeanSMPLX(e.model, e.betas, left, right, ordered=True)
+    current = None
+
+    def set_frame(f):
+        nonlocal current
+        if current != f:
+            for dst, src in zip(active, frames):
+                dst.copy_(src[f:f + 1])
+            current = f
+
+    def fk1(d):
+        pose = pose0[0].clone()
+        pose[slots] = pose[slots] + d
+        o = body(pose, orient, translation)
+        return o.vertices[0, rid][palm], o.joints[0]
+
+    from fulldexart.priors.models.fastgraph import Graphed
+
+    fk_eval = Graphed(fk1, "hand follow geometry")
     w_hlb_ = 0.0 if a.role == "plan" else 1000.0
     hl_wb_ = None
     if w_hlb_ > 0 and wj - 1 in list(e.slots):
@@ -5448,63 +5492,68 @@ def hand_loop_interleave(e, a, go, bp, tl, lh, rh, side, link, dev, out_dir, f_c
         if not hasattr(e, "_w_axes"):
             e._w_axes = wrist_axes_hl(e.nfk, torch.device("cpu"))
         band_hl_ = WRIST_ROM_hl[side]
-        hl_wb_ = dict(
-            k=list(e.slots).index(wj - 1),
-            band=band_hl_,
-            WC=WC_hl,
-            total=WC_hl.ROM_TOTAL[side] if a.role == "cosimulation" else None,
-        )
-        if a.role == "cosimulation":
-            hl_wb_["ref"] = {}
+        axes = {side: e._w_axes[side].to(device=dev, dtype=torch.float32)}
+        total = WC_hl.ROM_TOTAL[side] if rv_cont_ else None
+        hl_wb_ = list(e.slots).index(wj - 1)
 
-    def ik(
-        f,
-        tgt_s,
-        d_prev,
-        d_prev2,
-        steps=80,
-        w_pos=25.0,
-        w_rot=30000.0,
-        w_vel=1500.0,
-        w_acc=3000.0,
-        w_dev=20.0,
-        w_band=None,
-        d_init=None,
-    ):
-        d = torch.tensor(d_prev if d_init is None else d_init, dtype=torch.float32, device=dev, requires_grad=True)
-        tp = T_(tgt_s)
-        tpc = tp - tp.mean(0)
-        r2 = tpc.pow(2).sum(-1).mean().clamp_min(1e-08)
-        (d_last, d_before) = (T_(d_prev), T_(d_prev2))
+        def excess(rv):
+            return wrist_band_excess(rv, side, axes, band_hl_, total)
+
+    # The two losses differ only in the wrist constraint. The target and
+    # temporal anchors are fixed for all 80 or 120 iterations of each solve.
+    tp = pose0.new_empty((len(palm), 3))
+    tpc = torch.empty_like(tp)
+    r2 = pose0.new_empty(())
+    d_last = pose0.new_empty((len(e.slots), 3))
+    d_before = torch.empty_like(d_last)
+    ref = pose0.new_zeros(())
+    losses = {}
+
+    def make_loss(w_band):
+        weight = w_hlb_ if w_band is None else w_band
+
+        def loss(d):
+            Vp, _ = fk1(d)
+            Vc = Vp - Vp.mean(0)
+            value = (
+                25.0 * ((Vp - tp) * 100).pow(2).sum(-1).mean()
+                + 30000.0 * (Vc - tpc).pow(2).sum(-1).mean() / r2
+                + 1500.0 * (d - d_last).pow(2).sum()
+                + 3000.0 * (d - 2 * d_last + d_before).pow(2).sum()
+                + 20.0 * d.pow(2).sum()
+            )
+            if hl_wb_ is not None and weight > 0:
+                penalty = excess(pose0[0, wj - 1] + d[hl_wb_])
+                if rv_cont_ and w_band is None:
+                    penalty = torch.relu(penalty - ref)
+                value = value + weight * penalty.pow(2)
+            return value
+
+        if pose0.is_cuda and not torch.cuda.is_current_stream_capturing():
+            return _ik_replay(loss, d_last.clone().requires_grad_(), "hand follow")
+        return loss
+
+    def ik(f, tgt_s, d_prev, d_prev2, steps=80, w_band=None, d_init=None):
+        set_frame(f)
+        tp.copy_(T_(tgt_s))
+        tpc.copy_(tp - tp.mean(0))
+        r2.copy_(tpc.pow(2).sum(-1).mean().clamp_min(1e-08))
+        d_last.copy_(T_(d_prev))
+        d_before.copy_(T_(d_prev2))
+        if hl_wb_ is not None and rv_cont_ and w_band is None:
+            ref.copy_(excess(pose0[0, wj - 1]))
+        if w_band not in losses:
+            losses[w_band] = make_loss(w_band)
+        objective = losses[w_band]
+        # Adam state is intentionally fresh for every solve.
+        d = (d_last.clone() if d_init is None else T_(d_init)).requires_grad_()
         opt = torch.optim.Adam([d], lr=0.003)
         for _ in range(steps):
-            (Vp, _J) = fk1(f, d)
-            Vc = Vp - Vp.mean(0)
-            loss = (
-                w_pos * ((Vp - tp) * 100).pow(2).sum(-1).mean()
-                + w_rot * (Vc - tpc).pow(2).sum(-1).mean() / r2
-                + w_vel * (d - d_last).pow(2).sum()
-                + w_acc * (d - 2 * d_last + d_before).pow(2).sum()
-                + w_dev * d.pow(2).sum()
-            )
-            if hl_wb_ is not None:
-                wr_hl_ = T_(base[f][wj - 1]) + d[hl_wb_["k"]]
-                w_b_ = w_hlb_ if w_band is None else float(w_band)
-                if w_b_ > 0:
-                    ex_hl_ = wrist_band_excess(wr_hl_, side, e._w_axes, hl_wb_["band"], hl_wb_["total"])
-                    if "ref" in hl_wb_ and w_band is None:
-                        if f not in hl_wb_["ref"]:
-                            with torch.no_grad():
-                                hl_wb_["ref"][f] = wrist_band_excess(
-                                    T_(base[f][wj - 1]), side, e._w_axes, hl_wb_["band"], hl_wb_["total"]
-                                ).detach()
-                        ex_hl_ = torch.relu(ex_hl_ - hl_wb_["ref"][f])
-                    loss = loss + w_b_ * ex_hl_.pow(2)
             opt.zero_grad()
-            loss.backward()
+            objective(d).backward()
             opt.step()
         with torch.no_grad():
-            (Vp, Jf) = fk1(f, d)
+            Vp, Jf = fk_eval(d)
             err = float(((Vp - tp) * 1000).norm(dim=-1).mean())
         return (
             d.detach().cpu().numpy().astype(np.float64),
@@ -5514,8 +5563,9 @@ def hand_loop_interleave(e, a, go, bp, tl, lh, rh, side, link, dev, out_dir, f_c
         )
 
     def frames_world(f, d):
+        set_frame(f)
         with torch.no_grad():
-            (Vp, Jf) = fk1(f, T_(d))
+            (Vp, Jf) = fk1(T_(d))
         Vp = Vp.cpu().numpy().astype(np.float64)
         Jf = Jf.cpu().numpy().astype(np.float64)
         bpf = base[f].copy()
@@ -7141,11 +7191,13 @@ def _generate(a, simulation=None, bundle=None):
     )
     assert len(dvec) == F, (len(dvec), F)
     sample_scores = None
+    object_scene = None
     if n_samples > 1:
         grid_ = None
         try:
             if a.role != "plan":
-                sg_ = generator_scene(e, bw, device=dev, room=False)[0]
+                object_scene = generator_scene(e, bw, device=dev, room=False)[0]
+                sg_ = object_scene
             else:
                 sg_ = generator_scene(e, bw, device=dev)[0]
             from fulldexart.priors.models.scene import Scene as _Scene
@@ -7210,33 +7262,20 @@ def _generate(a, simulation=None, bundle=None):
                     sc["shoulder_ex_max_deg"] = round(float(shx_st.max()), 1) if len(shx_st) else 0.0
                 except Exception as exc:
                     print(f"not computed: a sample's shoulder twist ({type(exc).__name__}: {exc})", flush=True)
+            Jo_ = None
             try:
                 from fulldexart.body_motion.body_self_collision import BodySelfCollision
 
                 if not hasattr(e, "_self_sc"):
                     e._self_sc = BodySelfCollision(e.model, e.betas, device=dev, deterministic=e.deterministic)
                     e._self_keep = _self_pair_keep(e._self_sc.pairs, every_part=a.role != "plan")
-                (go_s, bp_s, tl_s) = to_subject(
-                    e, {k_: np.asarray(o[k_], np.float32) for k_ in ("global_orient", "body_pose", "pelvis")}, dvec
-                )
-                (Vs_, _) = e.fk(
-                    [
-                        dict(
-                            global_orient=go_s[f],
-                            body_pose=bp_s[f],
-                            transl=tl_s[f],
-                            left_hand_pose=e.seed["left_hand_pose"],
-                            right_hand_pose=e.seed["right_hand_pose"],
-                        )
-                        for f in range(len(go_s))
-                    ]
-                )
-                Vt_ = torch.tensor(np.asarray(Vs_, np.float32), device=dev)
+                (Vs_, Jo_) = _sample_geometry(e, o, dvec)
+                Vt_ = torch.tensor(np.asarray(Vs_[f_s:], np.float32), device=dev)
                 with torch.no_grad():
                     dep_ = (
                         torch.cat(
                             [
-                                e._self_sc.penetration_depths(Vt_[k_ : k_ + 48])[:, e._self_keep].amax((-1, -2))
+                                e._self_sc.penetration_depths(Vt_[k_ : k_ + 48], e._self_keep).amax((-1, -2))
                                 for k_ in range(0, len(Vt_), 48)
                             ]
                         )
@@ -7244,29 +7283,16 @@ def _generate(a, simulation=None, bundle=None):
                         .numpy()
                         * 1000
                     )
-                sc["self_frames_10mm"] = int((dep_[f_s:] > 10.0).sum())
-                sc["self_max_mm"] = round(float(dep_[f_s:].max()), 1)
+                sc["self_frames_10mm"] = int((dep_ > 10.0).sum())
+                sc["self_max_mm"] = round(float(dep_.max()), 1)
             except Exception as exc:
                 print(f"not computed: a sample's self-penetration ({type(exc).__name__}: {exc})", flush=True)
             if a.role != "plan":
                 try:
                     if getattr(e, "_ob_setup", None) is None:
                         e._ob_setup = obj_body_setup(e, f_c, int(bw["n"]))
-                    (go_o, bp_o, tl_o) = to_subject(
-                        e, {k_: np.asarray(o[k_], np.float32) for k_ in ("global_orient", "body_pose", "pelvis")}, dvec
-                    )
-                    (_, Jo_) = e.fk(
-                        [
-                            dict(
-                                global_orient=go_o[f],
-                                body_pose=bp_o[f],
-                                transl=tl_o[f],
-                                left_hand_pose=e.seed["left_hand_pose"],
-                                right_hand_pose=e.seed["right_hand_pose"],
-                            )
-                            for f in range(len(go_o))
-                        ]
-                    )
+                    if Jo_ is None:
+                        _, Jo_ = _sample_geometry(e, o, dvec)
                     dob_ = obj_body_depths(np.asarray(Jo_, np.float64), e._ob_setup, side, hold=(f_c - 6, f_o + 4))
                     sc["obj_body_max_mm"] = round(float(dob_.max()) * 1000, 1)
                     sc["obj_body_frames_10mm"] = int((dob_ > 0.01).sum())
@@ -8365,7 +8391,9 @@ def _generate(a, simulation=None, bundle=None):
         try:
             from fulldexart.priors.models.scene import Scene as _Scene
 
-            ik_scene_g = _Scene(generator_scene(e, bw, device=dev, room=False)[0].parts[:2])
+            if object_scene is None:
+                object_scene = generator_scene(e, bw, device=dev, room=False)[0]
+            ik_scene_g = _Scene(object_scene.parts[:2])
             ik_scene_g.room_only = True
             import fulldexart.scene.scene_environment_collision as SEC_
 

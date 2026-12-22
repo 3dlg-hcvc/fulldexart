@@ -18,7 +18,7 @@ import numpy as np
 from fulldexart import paths
 from fulldexart.representation import schemas
 from fulldexart.scene import config
-from fulldexart.scene.asset_split import allowed_assets, require_allowed_asset
+from fulldexart.scene.asset_split import require_allowed_asset, split_by_category
 from fulldexart.scene.interaction_categories import component_parts, is_group, members
 from fulldexart.scene.interaction_program import digest
 
@@ -315,11 +315,12 @@ def catalog(assets):
     and time of those files."""
     from concurrent.futures import ThreadPoolExecutor
 
+    split = split_by_category(assets)
     jobs = [
         (rows, c, s, m)
         for (rows, categories) in _catalog_groups()
         for c in categories
-        for (s, m) in sorted(allowed_assets(c, assets))
+        for (s, m) in sorted(split.get(c, ()))
     ]
 
     def state(job):
@@ -581,12 +582,23 @@ def reviewed(heuristic, row):
     )
 
 
-def catalog_row(asset_id, *, assets):
-    """The catalog row of a part ('<source>/<model>/<part>')."""
-    row = next((r for r in catalog(assets) if r["id"] == asset_id), None)
-    if row is None:
-        raise ValueError(f"{asset_id} is not a movable part of the objects in {assets}")
-    return row
+def catalog_row(asset_id, *, assets, category=None):
+    """Build just the requested object's row in the full catalog's traversal order."""
+    source, _, rest = str(asset_id).partition("/")
+    model = rest.partition("/")[0]
+    split = split_by_category(assets)
+    for rows, categories in _catalog_groups():
+        for c in categories:
+            if (source, model) not in split.get(c, ()):
+                continue
+            obj = _object(assets, c, source, model)
+            if obj is None:
+                continue
+            for row in rows(obj, c, source, model):
+                if row["id"] == asset_id and (category is None or row["category"] == category):
+                    # Match the JSON representation of catalog(), including label keys.
+                    return json.loads(json.dumps(dict(row, assets=assets)))
+    raise ValueError(f"{asset_id} is not a movable part of the objects in {assets}")
 
 
 def object_labels(schema, asset_id, *, assets):

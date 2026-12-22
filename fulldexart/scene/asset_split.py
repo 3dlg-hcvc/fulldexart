@@ -6,11 +6,16 @@ from fulldexart.scene import config
 
 def allowed_assets(category, assets):
     """{(source, model id)} of a category in the collection's split (a configs/paths.yaml entry)."""
+    return split_by_category(assets).get(category, set())
+
+
+def split_by_category(assets):
+    """Read and validate the split once for a multi-category lookup."""
     path = config.split_path(assets)
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data:
         raise ValueError(f"{path}: expected named split lists")
-    allowed = set()
+    allowed = {}
     for split, entries in data.items():
         if not isinstance(entries, list):
             raise ValueError(f"{path}: split {split} must contain a list")
@@ -23,8 +28,7 @@ def allowed_assets(category, assets):
             (source, model) = identity.split("-", 1)
             if not source or not model or "/" in identity:
                 raise ValueError(f"{path}: invalid asset identity {entry!r}")
-            if cat == category:
-                allowed.add((source, model))
+            allowed.setdefault(cat, set()).add((source, model))
     return allowed
 
 

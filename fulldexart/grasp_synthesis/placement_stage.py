@@ -37,6 +37,7 @@ import trimesh
 from scipy.spatial.transform import Rotation as Rot
 
 from fulldexart.scene import joint_grasp_optimizer as J
+from fulldexart.scene.native_smplx_hand import placement_forward
 from fulldexart.grasp_synthesis import validation_collision as BC
 from fulldexart.grasp_synthesis import affordance_field as COR
 from fulldexart.grasp_synthesis import close_grip as CG
@@ -147,7 +148,7 @@ class PlacementStage:
         key = (str(g_.get('folder')), bool(s_['hand'].get('is_rhand')))
         if self.cp['key'] == key:
             return
-        self.cp.update(key=key, opp=None, fref=None, bounds=None, cache={}, fsc=None)
+        self.cp.update(key=key, replays={}, opp=None, fref=None, bounds=None, cache={}, fsc=None)
         dev = self.device
         try:
             opp_, _V = COF._opposition_term(J, s_['hand'], g_, dev)
@@ -185,11 +186,24 @@ class PlacementStage:
         load = COR.part_load(episode_dir)
         print('   chord stage: task load', load and {k: load.get(k) for k in ('mass_kg', 'e_open', 'e_hold', 'unit')}, flush=True)
         ego = self.body_point(episode_dir, g['Vf']) if self.placement == 'plain' else None
+        from fulldexart.grasp_synthesis.chord_cache import shared_field
+        inputs = dict(g, episode=str(Path(episode_dir).resolve()), mode=self.placement, load=load,
+                      ego=ego, n_keep=n_keep, device_type=torch.device(self.device).type)
+        out, cf['chords']['ok'] = shared_field(inputs, lambda: self._compute_chords(g, n_keep, load, ego))
+        P_, Q_ = np.asarray(out['P'], float), np.asarray(out['Q'], float)
+        L_ = np.linalg.norm(Q_ - P_, axis=1)
+        use = (np.asarray(out['ok_v'], float) > 0) & np.isfinite(P_).all(1) & np.isfinite(Q_).all(1) & (L_ > 1e-6)
+        i_ = np.flatnonzero(use)
+        self.cp['field'] = dict(idx=i_, M=0.5 * (P_[i_] + Q_[i_]), U=(Q_[i_] - P_[i_]) / L_[i_, None],
+                                E=np.asarray(out['total'], float)[i_], L=L_[i_])
+        self.cp['cache'] = {}
+        return out
+
+    def _compute_chords(self, g, n_keep, load, ego):
         pf = COR.proposal_field(g, lifted=False, hand=True, device=self.device, n_keep=n_keep, task_support=True,
                                 grip_margin=GRIP_MARGIN, patch=COR.CR.PATCH, coverage=True, patch_priced=True, load=load, arm=True,
                                 ego=ego)
         c_, s_ = pf['cf'], pf['surf']
-        cf['chords']['ok'] = c_['ok']
         t = s_['terms']
         usable = s_['ok_v'] > 0
         encl = COR.WRAP_FLOOR + (1. - COR.WRAP_FLOOR) * (1. - t['wrap'])
@@ -198,7 +212,7 @@ class PlacementStage:
             q_ = q_ * (1. - t['body'])
         total = np.where(usable, 0.7 * (1. - q_), 1.)
         out = dict(P=c_['P'], Q=c_['Q'], total=total, rank=s_['rank'], terms=t, picked=list(s_['picked']), ok_v=s_['ok_v'],
-                   n_p=c_['n_p'], n_q=c_['n_q'], physics='wrench_c' if ctx is not None else 'none', pick_why=s_['pick_why'],
+                   n_p=c_['n_p'], n_q=c_['n_q'], physics='wrench_c' if g["ctx"] is not None else 'none', pick_why=s_['pick_why'],
                    n_usable=s_['n_usable'], seeding='families (proposal 3)', e_max=None, n_families=s_['n_families'],
                    contact_area=pf['support'], contact_mode='mult')
         if self.placement == 'plain' and out['picked']:     # the episode's seeds: the pool, then farthest points
@@ -215,14 +229,7 @@ class PlacementStage:
             out['picked_all'] = list(out['picked'])
         print(f'   chord stage: {int(c_["ok"].sum())} chords with a partner, {s_["n_usable"]} usable, {len(out["picked"])} seeds '
               f'({s_["n_families"]} families), physics {out["physics"]}', flush=True)
-        P_, Q_ = np.asarray(out['P'], float), np.asarray(out['Q'], float)
-        L_ = np.linalg.norm(Q_ - P_, axis=1)
-        use = (np.asarray(out['ok_v'], float) > 0) & np.isfinite(P_).all(1) & np.isfinite(Q_).all(1) & (L_ > 1e-6)
-        i_ = np.flatnonzero(use)
-        self.cp['field'] = dict(idx=i_, M=0.5 * (P_[i_] + Q_[i_]), U=(Q_[i_] - P_[i_]) / L_[i_, None],
-                                E=np.asarray(out['total'], float)[i_], L=L_[i_])
-        self.cp['cache'] = {}
-        return out
+        return out, c_['ok']
 
     def body_point(self, episode_dir, Vf):
         """The body term of placement 'plain' (proposal_field's ego): the torso centre of the episode's first-ranked stance
@@ -273,6 +280,8 @@ class PlacementStage:
         the pool within SEED_WRIST of the best bound, SEED_FPS seeds by farthest-point sampling. Sets s['picked'] and adds
         the record to record_path under `key` (placement 'plain' has no candidates to pick from: its seeds are the
         episode's)."""
+        self.seed_closings = {}
+        self.closed.clear()
         if s is None or s.get('picked_all') is None:
             return
         device = self.device
@@ -300,7 +309,9 @@ class PlacementStage:
                     u_ = (b_ - a_) / np.linalg.norm(b_ - a_)
                     d_free, _clear = SF.free_direction(src['whole_collision'], 0.5 * (a_ + b_), u_)
                     s2, V2, ca2, cb2, w2 = src, V0, cA, cB, wrist
-                    cl = SC.close_on_chord(src, float(np.linalg.norm(b_ - a_)), device)
+                    length = float(np.linalg.norm(b_ - a_))
+                    cl = SC.close_on_chord(src, length, device)
+                    self.seed_closings[length] = cl
                     if cl is not None:
                         s2 = dict(cl[0], closing=cl[1])
                         V2, _F2, ca2, cb2, w2 = SF.hand_opposition(s2, device)
@@ -309,7 +320,7 @@ class PlacementStage:
                         for roll in SC.ROLLS:
                             params = SC.place_on_vector(s2, V2, ca2, cb2, w2, a_, b_, sense, d_free, roll, device)
                             with torch.no_grad():
-                                _V, Jt = J.K.mano_forward(params, device)
+                                _V, Jt = placement_forward(params, device)
                             pct = comfort(Jt.detach().cpu().numpy().reshape(-1, 3), side)
                             w = wrist_surprisal(pct)
                             if best[0] is None or w < best[0]:
@@ -337,7 +348,20 @@ class PlacementStage:
     def close_open_first(self, hc, params):
         """The placed hand gripped (close_grip.close on the pair's painted pads, each joint within CURL_BOUND_DEG); the
         gripping kept for the row's record."""
-        hp, curl, why = CG.close(hc, params, pins=self.pins)
+        # The full pass often starts at exactly the quick pass pose.
+        # Keep full precision for the sweep, which uses float64 rotations.
+        pose = tuple(np.asarray(params[k], float).tobytes() for k in ('global_orient', 'transl', 'hand_pose'))
+        context = params.get('native_smplx_hand')
+        if context is None:
+            pose += (float(params['scale']), np.asarray(params['betas'], float).tobytes())
+        else:
+            pose += (bool(params.get('is_rhand', True)), context['gender'], context.get('deformation'),
+                     tuple(context['body_betas']))
+        if pose in hc.grips:
+            hp, curl, why = hc.grips[pose]
+        else:
+            hp, curl, why = CG.close(hc, params, pins=self.pins)
+            hc.grips[pose] = hp, curl, why
         self.closed[_params_key(params)] = (hp, curl, why)
         while len(self.closed) > 256:
             self.closed.pop(next(iter(self.closed)))
@@ -353,7 +377,7 @@ class PlacementStage:
             hp, rec = None, None
             try:
                 with torch.no_grad():
-                    V_ = J.K.mano_forward(params, device)[0]
+                    V_ = placement_forward(params, device)[0]
                 which, chords = [], {}
                 for gi in range(1, len(self.cp['opp'].groups)):
                     _na, _nb, ca, cb = CO.group_geometry(self.cp['opp'], V_, self.cp['opp'].groups[gi])
@@ -364,7 +388,7 @@ class PlacementStage:
                 if which:
                     hp_, info, _tg = CO.close_others(params, self.cp['opp'], f_, J.K.mano_forward, device, select='best',
                                                      bounds=self.cp['bounds'], facing_ref=self.cp['fref'], steps=CP_STEPS, lr=CP_LR,
-                                                     which=which, collide=dict(field=whole, w=CP_W, allow=CP_ALLOW_MM * 1e-3),
+                                                     which=which, replays=self.cp['replays'], collide=dict(field=whole, w=CP_W, allow=CP_ALLOW_MM * 1e-3),
                                                      fingers=None if self.cp.get('fsc') is None else
                                                      dict(model=self.cp['fsc'], w=CP_FINGERS_W, allow=CP_ALLOW_MM * 1e-3))
                     hp = np.asarray(hp_, np.float32).reshape(np.shape(params['hand_pose']))
@@ -395,12 +419,8 @@ class PlacementStage:
         """The quick pass on the placement with its other oppositions closed, gripped once: placement.quick_metrics,
         the hand-first collisions of the same hand and its palm projection."""
         params, _rec = self.close_pairs(params, field)
-        cp = close_fn(params)
-        q = SC.quick_metrics(params, d_free, part, field, exclusion, comfort, side, pins, device, close_fn=lambda p_, cp=cp: cp,
-                             gate=self.gate)
-        with torch.no_grad():
-            V = J.K.mano_forward(cp, device)[0].detach().cpu().numpy().astype(float)
-        V = V + q['slide_mm'] * 1e-3 * np.asarray(d_free, float)
+        q, V = SC.quick_metrics(params, d_free, part, field, exclusion, comfort, side, pins, device,
+                                close_fn=close_fn, gate=self.gate, return_vertices=True)
         F = np.asarray(J.K.mano_faces(params, device))
         if self.hf_tree.get('part') is not part:
             self.hf_tree.clear()
@@ -452,7 +472,7 @@ class PlacementStage:
         ev['checks_on'] = 'closed hand'
         if comfort is not None:
             with torch.no_grad():
-                _vv, jj = J.K.mano_forward(params, device)
+                _vv, jj = placement_forward(params, device)
             ev['comfort_pct'] = comfort(jj.detach().cpu().numpy().reshape(-1, 3), side)
         hand = dict(global_orient=np.asarray(params['global_orient'], float).tolist(), transl=np.asarray(params['transl'], float).tolist())
         if kind == 'regrip':
@@ -506,6 +526,7 @@ def place(stage, out_json, ep_dir, pairs, trace_path, flags):
         obj_V = np.asarray(src['whole_collision'].vertices, float)          # the hand-first collisions
         obj_F = np.asarray(src['whole_collision'].faces, np.int64)
         part_tree = ST.surface_tree(part, device)
+        stage.hf_tree.update(part=part, v=(part_tree, obj_V, obj_F))
         if surface is None:                                       # the part's chords: once per episode
             field = src['whole_collision']
             Vf, Ff, Nf = stage.fine_surface(src['collision_vertices'], src['collision_faces'], field)
@@ -573,16 +594,6 @@ def place(stage, out_json, ep_dir, pairs, trace_path, flags):
             if s_.get('size_clamp'):
                 row['regrip'] = dict(clamped=s_['size_clamp'])
             row['part_in_hand_w'] = PART_IN_HAND_W
-            if True:                                     # the painted pads facing the part, on the gripped hand
-                hf_ = dict(s_['hand'], global_orient=np.asarray(row['hand']['global_orient'], np.float32),
-                           transl=np.asarray(row['hand']['transl'], np.float32),
-                           hand_pose=np.asarray(row['hand'].get('hand_pose', s_['hand']['hand_pose']), np.float32))
-                hf_ = closer(hf_)
-                with torch.no_grad():
-                    Vf_ = J.K.mano_forward(hf_, device)[0].detach().cpu().numpy().astype(float)
-                row['pins_facing_closest'] = row.get('pins_facing')
-                row['pins_facing'] = SC.oriented_facing(part, Vf_, np.asarray(J.K.mano_faces(hf_, device)), np.asarray(s_['pins'], int))
-                row['facing_mode'] = 'oriented'
             if surface.get('contact_area') is not None:
                 row['contact_area'] = round(float(surface['contact_area'][v]), 4); row['contact_mode'] = surface['contact_mode']
             if surface.get('physics', 'terms').startswith('wrench') and surface.get('n_p') is not None and ctx is not None:
@@ -596,8 +607,12 @@ def place(stage, out_json, ep_dir, pairs, trace_path, flags):
             if row['hand'].get('hand_pose') is not None:
                 h_['hand_pose'] = np.asarray(row['hand']['hand_pose'], np.float32)
             with torch.no_grad():
-                Vh_ = J.K.mano_forward(closer(h_), device)[0].detach().cpu().numpy().astype(float)
+                Vh_ = placement_forward(closer(h_), device)[0].detach().cpu().numpy().astype(float)
             Fh_ = np.asarray(J.K.mano_faces(h_, device))
+            # Facing and collision use exactly the same closed hand.
+            row['pins_facing_closest'] = row.get('pins_facing')
+            row['pins_facing'] = SC.oriented_facing(part, Vh_, Fh_, np.asarray(s_['pins'], int))
+            row['facing_mode'] = 'oriented'
             m_ = ST.measure(Vh_, Fh_, obj_V, obj_F, part=part, part_tree=part_tree, device=device)
             row.update(hf=True, hf_other_mm=m_['in_other_mm'], hf_part_mm=m_['in_part_mm'], hf_cuts_other=m_['cuts_other'])
             SC.wrist_fields(row)                    # every term kept apart
@@ -666,7 +681,11 @@ def place(stage, out_json, ep_dir, pairs, trace_path, flags):
                 closed = []
                 for kind, s_, Vh, ca, cb, wr in variants:
                     try:
-                        cl = SC.close_on_chord(s_, float(np.linalg.norm(b - a)), device)
+                        length = float(np.linalg.norm(b - a))
+                        if s_ is src and length in stage.seed_closings:
+                            cl = stage.seed_closings[length]
+                        else:
+                            cl = SC.close_on_chord(s_, length, device)
                     except Exception as exc:  # noqa: BLE001
                         print(f'   closing failed ({kind}, chord {k}):', type(exc).__name__, str(exc)[:120], flush=True); cl = None
                     if cl is None:

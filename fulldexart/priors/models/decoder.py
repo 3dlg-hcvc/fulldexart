@@ -599,27 +599,27 @@ class EEBridgePrior(BridgePrior):
         return self.budget_mlp(b) + txt
 
     # ------------------------------------------------------------------ targets of the per-frame density
-    def inputs_ee(self, tok, pos, head, stride, ctx, rank, valid, obs=None):
+    def inputs_ee(self, tok, pos, head, stride, ctx, rank, valid, obs=None, *, neighbours=None):
         """-> query hidden h (B,n,W), increments D (B,n,self.ne,MAX_DIM), previous values P, scales S, left (B,n).
         Stores the per-coordinate interpolation bases in self._ee_base (for sampling)."""
         B, n = tok.shape[:2]
         obs = normalize_obs(obs, B, n, tok.device)
-        h, d, prev, scale, left = self.inputs(tok, pos, head, stride, ctx, rank, valid, obs)
-        _, right = self.neighbours(rank, valid)
+        if neighbours is None:
+            neighbours = self.neighbours(rank, valid)
+        h, d, prev, scale, left = self.inputs(tok, pos, head, stride, ctx, rank, valid, obs, neighbours=neighbours)
+        right = neighbours[1]
         has_r = right >= 0
         ri = right.clamp_min(0)
         ar = torch.arange(n, device=tok.device)[None]
         dl = (ar - left).clamp_min(1)
         alpha = torch.where(has_r, dl.float() / (ri - left).clamp_min(1).float(), torch.zeros_like(dl, dtype=torch.float))
         eff = torch.where(has_r, torch.minimum(dl, (ri - ar).clamp_min(1)), dl)
-        _, _, rot = self._from_tokens_g()(tok.reshape(B * n, *tok.shape[2:]))
-        C = self._ee_coords_g(rot.view(B, n, 21, 3))
+        hh, tt, rr = self._from_tokens_g()(tok.reshape(B * n, *tok.shape[2:]))
+        C = self._ee_coords_g(rr.view(B, n, 21, 3))
         g = lambda x, i: torch.gather(x, 1, i.view(B, n, *([1] * (x.dim() - 2))).expand(-1, -1, *x.shape[2:]))  # noqa: E731
         sc = lag_interp(self.ee_inc, (eff * stride[:, None]).reshape(-1)).view(B, n, self.ne, MAX_DIM)
         D = tok.new_zeros(B, n, self.ne, MAX_DIM); P = torch.zeros_like(D); S = torch.ones_like(D)
         base = {}
-        Jw = Gw = None
-        hh, tt, rr = self._from_tokens_g()(tok.reshape(B * n, *tok.shape[2:]))
         Jw, Gw = self._fk_full_g()(self._orient_g()(head.reshape(-1), tt), rr)
         Jw = Jw.view(B, n, 22, 3) + torch.cat([pos, hh.view(B, n, 1)], -1)[:, :, None]
         Gw = Gw.view(B, n, 22, 3, 3)
@@ -665,12 +665,21 @@ class EEBridgePrior(BridgePrior):
     def _update_leg_base(self, d, fr):
         """Sampling: after the frame's root blocks are drawn, the world-anchored leg bases from the drawn root (as inputs_ee
         computes them from the frame's own root)."""
-        # the hips and the pelvis frame only
-        J, G = self._geometry_sub(d, fr, need_j=(LIMBS["leg_l"][0][1], LIMBS["leg_r"][0][1]),
-                                  need_g=(0, LIMBS["leg_l"][0][0], LIMBS["leg_r"][0][0]))
-        for L in ("leg_l", "leg_r"):
-            par, b_, _, _ = LIMBS[L][0]
-            fr["eb"][f"z_{L}"], fr["eb"][f"w_{L}"] = self._leg_world_base(L, fr["wlA_" + L], fr["wlW_" + L], J[b_], G[par])
+        keys = ("sc", "base_tok", "pos_l", "head_l", "base_mv", "wlA_leg_l", "wlW_leg_l", "wlA_leg_r", "wlW_leg_r")
+        cache = self._graph_cache()
+        if "leg_base" not in cache:
+            def bases(delta, *inputs):
+                frame = dict(zip(keys, inputs))
+                joints, rotations = self._geometry_sub(delta, frame, need_j=(LIMBS["leg_l"][0][1], LIMBS["leg_r"][0][1]),
+                                                       need_g=(0, LIMBS["leg_l"][0][0], LIMBS["leg_r"][0][0]))
+                result = []
+                for L in ("leg_l", "leg_r"):
+                    par, hip, _, _ = LIMBS[L][0]
+                    result.extend(self._leg_world_base(L, frame["wlA_" + L], frame["wlW_" + L], joints[hip], rotations[par]))
+                return tuple(result)
+            cache["leg_base"] = Graphed(bases, "leg_base")
+        eb = fr["eb"]
+        eb["z_leg_l"], eb["w_leg_l"], eb["z_leg_r"], eb["w_leg_r"] = cache["leg_base"](d, *(fr[k] for k in keys))
 
     def _snap_feet(self, d, fr, st, q, rk, valid, snap_cm, floor, oq, touched):
         """inbetween(snap_cm > 0): a foot flat on the floor in the drawn frame q and in a known neighbour (left or right), within
@@ -754,6 +763,20 @@ class EEBridgePrior(BridgePrior):
         return x
 
     def _decode(self, d, fr):
+        """Replay the complete frame reconstruction, including all four limb solves."""
+        if not d.is_cuda or torch.is_grad_enabled():
+            return self._decode_frame(d, fr)
+        keys = tuple(fr["eb"])
+        cache = self._graph_cache()
+        key = ("decode_frame", keys)
+        if key not in cache:
+            def decode(delta, sc, base_tok, pos_l, head_l, base_mv, *bases):
+                return self._decode_frame(delta, dict(sc=sc, base_tok=base_tok, pos_l=pos_l,
+                                                      head_l=head_l, base_mv=base_mv, eb=dict(zip(keys, bases))))
+            cache[key] = Graphed(decode, "decode_frame")
+        return cache[key](d, fr["sc"], fr["base_tok"], fr["pos_l"], fr["head_l"], fr["base_mv"], *fr["eb"].values())
+
+    def _decode_frame(self, d, fr):
         """Standardised block increments d (P,self.ne,MAX_DIM) of one frame per row -> h (P,1), tilt, rot (P,21,3), pos, head."""
         P = d.shape[0]
         inc_m = d.new_zeros(P, len(M_NAMES), MAX_DIM)
@@ -900,13 +923,18 @@ class EEBridgePrior(BridgePrior):
             c[key] = Graphed(f, f"fk_sub{Sk}")
         return c[key]
 
-    def _known(self, j, d, fr, o, hm=None):
+    def _known(self, j, d, fr, o, hm=None, coordinates=None):
         """Partially prescribed values of block j (standardised increments) -> (x (P,d), known (P,d)) or None: joint
         local rotations (o["rot"], o["rot_on"] per joint), and the pelvis position / heading / height separately
         (pelvis_xy_on, pelvis_head_on, pelvis_h_on).  Sampled with the exact conditional of the block's mixture.  With hm
         (the host copies of the masks, _host_masks) the result has a third element, a host copy of `known`."""
         from fulldexart.priors.models.state import quat_conj, quat_mul, quat_to_rotvec, rotvec_to_quat
         name, dim = self.names[j], self.dims_e[j]
+        # With no joint rotations only pelvis and foot positions can supply
+        # prescribed increments. Avoid creating empty GPU masks per free block.
+        if (hm is not None and name not in ("root_h", "root_move")
+                and not name.startswith("foot_") and not hm["rot_on"].any()):
+            return None
         P = d.shape[0]
         sc, eb = fr["sc"][:, j, :dim], fr["eb"]
         x = d.new_zeros(P, dim)
@@ -977,7 +1005,7 @@ class EEBridgePrior(BridgePrior):
             if kind == "endrot":
                 if (oneh.any() if H else bool(on_e.any())):
                     Re = _rotmat(o["rot"][:, e - 1])
-                    v = self._values(d, fr)
+                    v = self._values_sub(d, fr, {f"{k}_{L}" for k in ("z", "w", "tau", "psi")})
                     Rb_s, Rm_s, _ = ch.decode_coords(v[f"z_{L}"], v[f"w_{L}"], v[f"tau_{L}"][:, 0], v[f"psi_{L}"][:, 0],
                                                      torch.eye(3, device=d.device).expand(P, 3, 3))
                     x = _rotvec(eb[f"q_{L}"].transpose(-1, -2) @ Rb_s @ Rm_s @ Re) / sc
@@ -985,8 +1013,13 @@ class EEBridgePrior(BridgePrior):
                     if H:
                         knh[:] = oneh[:, None]
             elif (onmh.any() if H else bool(on_m.any())):
-                Rb, Rm, Re = _rotmat(o["rot"][:, b - 1]), _rotmat(o["rot"][:, m - 1]), _rotmat(o["rot"][:, e - 1])
-                c = ch.coords(Rb, Rm, Re)
+                # Reach, twist and swivel all read the same observed joint rotations.
+                if coordinates is not None and L in coordinates:
+                    c = coordinates[L]
+                else:
+                    c = ch.coords(*(_rotmat(o["rot"][:, i - 1]) for i in (b, m, e)))
+                    if coordinates is not None:
+                        coordinates[L] = c
                 if kind == "reach":
                     x[:, :2] = (c["z"] - eb[f"z_{L}"]) / sc[:, :2]
                     x[:, 2:4] = (c["w"] - eb[f"w_{L}"]) / sc[:, 2:4]
@@ -1023,14 +1056,104 @@ class EEBridgePrior(BridgePrior):
     GATES = {"root_h": ("leg_l", "leg_r", "torso", "arm_l", "arm_r"), "root_tilt": ("leg_l", "leg_r", "torso", "arm_l", "arm_r"), "root_move": ("leg_l", "leg_r", "torso", "arm_l", "arm_r"),
              "spine": ("torso", "arm_l", "arm_r"), "collar_l": ("arm_l",), "collar_r": ("arm_r",)}
 
-    def _gate(self, j, hj, val, d, fr, o, T, stats, kx, hm=None):
+    def _gate_scorer(self, fr, obs, limbs, budget):
+        """Score the 16 alternatives from the frame and targets used by this gate."""
+        # Shoulder positions need the torso chart. A limb's own rotations
+        # cannot affect its base joint, so gather only its ancestors' charts.
+        joints = {LIMBS[L][0][1] for L in limbs}
+        parents = self._closure({self.fk.par[j] for j in joints if j > 0})
+        bases = tuple(f"{k}_{L}" for L in self.limbs if any(j in parents for j in LIMBS[L][0][1:])
+                      for k in ("z", "w", "tau", "psi", "q"))
+        frame_keys = ("sc", "pos_l", "head_l", "base_mv") + (("base_tok",) if limbs else ())
+        budget_keys = tuple(fr["bud"]) if budget else ()
+        limits = ("budget_travel", "budget_travel_on", "budget_turn", "budget_turn_on") if budget else ()
+        fraction = getattr(self, "_reach_frac", 1.)
+        cache = self._graph_cache()
+        key = ("gate_excess", limbs, budget_keys, fraction)
+        if key not in cache:
+            def score(delta, indices, *args):
+                values = iter(args)
+
+                def expand():
+                    return next(values)[indices].repeat_interleave(16, 0)
+
+                frame = {k: expand() for k in frame_keys}
+                frame["eb"] = {k: expand() for k in bases}
+                excess = torch.zeros(len(delta), device=delta.device)
+                if budget:
+                    frame["bud"] = {k: expand() for k in budget_keys}
+                    excess = excess + self._budget_excess(delta, frame, {k: expand() for k in limits})
+                if limbs:
+                    positions, _ = self._geometry_sub(delta, frame, need_j=joints)
+                    for L in limbs:
+                        end, on = expand(), expand()
+                        dist = (end - positions[LIMBS[L][0][1]]).norm(dim=-1)
+                        ln = self.limbs[L].lens
+                        reach = ln.sum() * (fraction if L.startswith("arm") else 1.)
+                        excess = excess + ((dist - reach).clamp_min(0) + ((ln[0] - ln[1]).abs() - dist).clamp_min(0)) * on.float()
+                return excess
+            cache[key] = Graphed(score, "gate_excess", min_calls=4)
+        args = [fr[k] for k in frame_keys] + [fr["eb"][k] for k in bases]
+        args.extend(fr["bud"][k] for k in budget_keys)
+        args.extend(obs[k] for k in limits)
+        for L in limbs:
+            args.extend(self._limb_obs(obs, L)[:2])
+        return key, cache[key], args
+
+    def _draw_gate(self, j, rows, hj, val, d, T, stats, scoring):
+        """One replay for the 16 proposals, geometry and rejection draw.
+
+        Keep both draws even when the original proposal wins. Passing the
+        deferred validation code explicitly also isolates graph warmup.
+        """
+        from fulldexart.priors.models import fastsample
+
+        signature, scorer, args = scoring
+        head = self.net.frame_dec.heads[j]
+        validate = bool(torch.distributions.Distribution._validate_args)
+        key = ("draw_gate", j, signature, head.t0, head.logit_T, validate)
+        cache = self._graph_cache()
+        if key not in cache:
+            def draw(indices, hidden, original, delta, temp, code, *inputs):
+                def expand(x):
+                    return x[indices].repeat_interleave(16, 0)
+
+                count = len(indices)
+                tc = expand(temp).clamp_min(0.5)
+                cand, code = head._draw_cuda(expand(hidden), tc[:, None, None], code, validate)
+                cand = cand.view(count, 16, head.d)
+                cand[:, 0] = original[indices]
+                dc = expand(delta)
+                dc[:, j, :head.d] = cand.reshape(-1, head.d)
+                exc = scorer(dc, indices, *inputs).view(count, 16)
+                feas = exc <= 1e-6
+                anyf = feas.any(-1)
+                probs = torch.where(anyf[:, None], feas.float(), torch.ones_like(exc))
+                prob, code = fastsample._prep_probs(probs, code, validate)
+                random_pick = fastsample._draw(prob, (count,))
+                pick = torch.where(feas[:, 0], 0, torch.where(anyf, random_pick, exc.argmin(-1)))
+                chosen = original.clone()
+                chosen[indices] = cand[torch.arange(count, device=delta.device), pick]
+                return chosen, torch.log(feas.float().mean(-1).clamp_min(0.5 / 16)), code
+
+            cache[key] = Graphed(draw, "draw_gate", uses_rng=True, min_calls=4)
+        code = fastsample._code(d.device)
+        chosen, weights, status = cache[key](rows, hj, val, d, T, code, *args)
+        code.copy_(status)
+        stats["lw"][rows] += weights
+        return chosen
+
+    def _gate(self, j, hj, val, d, fr, o, T, stats, kx, hm=None, plan=None):
         name = self.names[j]
         limbs = [L for L in self.GATES.get(name, ()) if L in self.limbs]
         if not limbs and name != "root_move":
             return val
         budget = name == "root_move" and "bud" in fr
-        if hm is not None:                                   # the rows from the host copies of the masks
+        if plan is not None and j in plan:
+            limbs, rows = plan[j]
+        elif hm is not None:                                   # the rows from the host copies of the masks
             needh = np.zeros_like(hm["pelvis_on"])
+            limbs = [L for L in limbs if self._limb_on_h(hm, L)[0].any()]
             for L in limbs:
                 needh |= self._limb_on_h(hm, L)[0]
             if budget:
@@ -1045,6 +1168,8 @@ class EEBridgePrior(BridgePrior):
                 return val
             rows_h = np.nonzero(needh)[0]
             rows = _rows_dev(rows_h, d.device)
+            if plan is not None:
+                plan[j] = limbs, rows
         else:
             need = torch.zeros_like(o["pelvis_on"])
             for L in limbs:
@@ -1060,6 +1185,13 @@ class EEBridgePrior(BridgePrior):
             if not bool(need.any()):
                 return val
             rows = need.nonzero()[:, 0]
+        scoring = self._gate_scorer(fr, o, tuple(limbs), budget)
+        if (kx is None and hj.is_cuda and hj.dtype == torch.float32
+                and not torch.is_grad_enabled() and not torch.is_autocast_enabled()):
+            return self._draw_gate(j, rows, hj, val, d, T, stats, scoring)
+        return self._gate_eager(j, rows, hj, val, d, T, stats, scoring, kx)
+
+    def _gate_eager(self, j, rows, hj, val, d, T, stats, scoring, kx=None):
         R, dim = len(rows), self.dims_e[j]
         rep = lambda x: x[rows].repeat_interleave(16, 0) if torch.is_tensor(x) else {k: rep(v) for k, v in x.items()}  # noqa: E731
         hC, TC = rep(hj), rep(T).clamp_min(0.5)             # extra candidates are diverse even at temperature 0
@@ -1069,18 +1201,8 @@ class EEBridgePrior(BridgePrior):
         cand[:, 0] = val[rows]                                # the block's own draw is one of the candidates
         dC = rep(d)
         dC[:, j, :dim] = cand.reshape(R * 16, dim)
-        oC, frC = rep(o), rep(fr)
-        J, _ = self._geometry_sub(dC, frC, need_j={LIMBS[L][0][1] for L in limbs})
-        exc = torch.zeros(R * 16, device=d.device)
-        if budget:
-            exc = exc + self._budget_excess(dC, frC, oC)
-        for L in limbs:
-            end, on = self._limb_obs(oC, L)[:2]
-            dist = (end - J[LIMBS[L][0][1]]).norm(dim=-1)
-            ln = self.limbs[L].lens
-            reach = ln.sum() * (getattr(self, "_reach_frac", 1.0) if L.startswith("arm") else 1.0)
-            exc = exc + ((dist - reach).clamp_min(0) + ((ln[0] - ln[1]).abs() - dist).clamp_min(0)) * on.float()
-        exc = exc.view(R, 16)
+        _, scorer, args = scoring
+        exc = scorer(dC, rows, *args).view(R, 16)
         feas = exc <= 1e-6
         anyf = feas.any(-1)
         # keep the block's own draw when it is attainable (rejection sampling in candidate order); else a random attainable
@@ -1115,7 +1237,10 @@ class EEBridgePrior(BridgePrior):
         """What would be left of the pelvis budgets with each frame inserted at its interpolation base between its known
         neighbours (travel m, turn rad; fraction and signed log) -> (B,n,4)."""
         B, n = pos.shape[:2]
-        if obs is None or not bool((obs["budget_travel_on"] | obs["budget_turn_on"]).any()):
+        enabled = obs.get("_has_budget") if obs is not None else False
+        if enabled is None:
+            enabled = bool((obs["budget_travel_on"] | obs["budget_turn_on"]).any())
+        if not enabled:
             return pos.new_zeros(B, n, 4)
         rj = torch.where(valid, rank, torch.full_like(rank, 10 ** 6))
         known = rj[:, None, :] < rj[:, :, None]                                    # (B, query, frame)
@@ -1136,7 +1261,9 @@ class EEBridgePrior(BridgePrior):
     def _budget_excess(self, d, fr, o):
         """Sampling-time backstop: how far the pelvis path / turning through the frames sampled so far would exceed the
         budgets with this frame inserted between its known neighbours (m + rad; 0 = within)."""
-        _, _, _, pq, headq = self._decode_sub(d, fr, ())                # the root only
+        j = self.names.index("root_move")
+        move = d[:, j, :3] * fr["sc"][:, j, :3]
+        pq, headq = apply_move(fr["pos_l"], fr["head_l"], fr["base_mv"] + move)
         b = fr["bud"]
         wrap = lambda x: torch.atan2(torch.sin(x), torch.cos(x))  # noqa: E731
         hr_ = b["has_r"].float()
@@ -1145,7 +1272,105 @@ class EEBridgePrior(BridgePrior):
         return (path - o["budget_travel"]).clamp_min(0) * o["budget_travel_on"].float() + \
             (turn - o["budget_turn"]).clamp_min(0) * o["budget_turn_on"].float()
 
-    def _prefill(self, j, val, d, fr, o, hj, temperature, stats, hm=None):
+    def _candidate_excess(self, J, Gm, d, frame, obs, rom, reach_frac):
+        """Score joint limits, pelvis budgets and reach in the original order."""
+        if obs is None:
+            return torch.zeros(len(d), device=d.device)
+        limits = ("budget_travel", "budget_travel_on", "budget_turn", "budget_turn_on")
+        budget = tuple(frame["bud"]) if "bud" in frame else ()
+        keys = ("sc", "pos_l", "head_l", "base_mv") if budget else ()
+        opts = tuple(rom.get(k) for k in ("wrist", "ankle", "wrist_axes")) if rom is not None else None
+        key = ("candidate_excess", opts, budget, reach_frac)
+        cache = self._graph_cache()
+        if key not in cache:
+            def score(joints, rotations, delta, end_rot_on, end, end_on, head_pos, head_on, *args):
+                exc = torch.zeros(len(delta), device=delta.device)
+                if opts is not None:
+                    wrist, ankle, margin = opts
+                    for i, L in enumerate(LIMB_KEYS):
+                        _, _, mid, tip = LIMBS[L][0]
+                        rv = _rotvec(rotations[:, mid].transpose(-1, -2) @ rotations[:, tip])
+                        lim = wrist if L.startswith("arm") else ankle
+                        on = end_rot_on[:, i].float()
+                        if lim is not None:
+                            exc = exc + (rv.norm(dim=-1) - lim).clamp_min(0) * on
+                        if margin is not None and L.startswith("arm"):
+                            axes = wrist_axes(self.fk, delta.device)
+                            exc = exc + wrist_excess(rv, "left" if L == "arm_l" else "right", axes, float(margin)) * on
+                if budget:
+                    values = iter(args)
+                    fr = {k: next(values) for k in keys}
+                    fr["bud"] = {k: next(values) for k in budget}
+                    exc = exc + self._budget_excess(delta, fr, {k: next(values) for k in limits})
+                for L in self.limb_keys:
+                    if L == "torso":
+                        target, on = head_pos, head_on
+                    else:
+                        i = LIMB_KEYS.index(L)
+                        target, on = end[:, i], end_on[:, i]
+                    dist = (target - joints[:, LIMBS[L][0][1]]).norm(dim=-1)
+                    ln = self.limbs[L].lens
+                    reach = ln.sum() * (reach_frac if L.startswith("arm") else 1.0)
+                    exc = exc + ((dist - reach).clamp_min(0) + ((ln[0] - ln[1]).abs() - dist).clamp_min(0)) * on.float()
+                return exc
+            cache[key] = Graphed(score, "candidate_excess", min_calls=4)
+        args = [frame[k] for k in keys]
+        if budget:
+            args.extend(frame["bud"][k] for k in budget)
+            args.extend(obs[k] for k in limits)
+        return cache[key](J, Gm, d, obs["end_rot_on"], obs["end"], obs["end_on"],
+                          obs["head_pos"], obs["head_pos_on"], *args)
+
+    def _free_blocks(self, order, hm, gate):
+        """Return runs with no known increment, gate or prefill, indexed by start position."""
+        if hm is None or hm["rot_on"].any():
+            return {}
+        blocked = {"root_h", "root_tilt", "root_move", "headrot"}
+        if gate:
+            blocked.update(self.GATES)
+        for limb in self.limbs:
+            end, rot, mid = self._limb_on_h(hm, limb)
+            if end.any():
+                blocked.update(("reach_" + limb, "foot_" + limb))
+                if mid.any():
+                    blocked.add("swivel_" + limb)
+            if rot.any():
+                blocked.add("endrot_" + limb)
+        runs = {}
+        start = 0
+        for t, j in enumerate(order):
+            name = self.names[j]
+            # Leg coordinates must be updated after drawing the root.
+            if name in blocked or name == "reach_leg_l" or name.startswith("foot_"):
+                if start < t:
+                    runs[start] = t
+                start = t + 1
+        if start < len(order):
+            runs[start] = len(order)
+        return runs
+
+    def _limb_base(self, d, fr, limb):
+        """Joint position and parent rotation depend only on the ancestor chain."""
+        par, joint, _, _ = LIMBS[limb][0]
+        cache = self._graph_cache()
+        key = ("limb_base", limb)
+        if key not in cache:
+            ancestors = self._closure([par])
+            bases = tuple(f"{k}_{L}" for L in self.limbs if any(j in ancestors for j in LIMBS[L][0][1:])
+                          for k in ("z", "w", "tau", "psi", "q"))
+            keys = ("sc", "pos_l", "head_l", "base_mv", "base_tok")
+
+            def base(delta, *inputs):
+                frame = dict(zip(keys, inputs))
+                frame["eb"] = dict(zip(bases, inputs[len(keys):]))
+                J, G = self._geometry_sub(delta, frame, need_j=(joint,), need_g=(par,))
+                return J[joint], G[par]
+
+            cache[key] = Graphed(base, "limb_base"), keys, bases
+        fn, keys, bases = cache[key]
+        return fn(d, *(fr[k] for k in keys), *(fr["eb"][k] for k in bases))
+
+    def _prefill(self, j, val, d, fr, o, hj, temperature, stats, hm=None, bases=None):
         """Replace the sampled block j by its target value where one is prescribed."""
         name = self.names[j]
         sc = fr["sc"][:, j, :self.dims_e[j]]
@@ -1176,33 +1401,39 @@ class EEBridgePrior(BridgePrior):
         L = name.split("_", 1)[1]
         par, b, _, _ = LIMBS[L][0]
         ch = self.limbs[L]
-        end, on_e, end_rot, on_r, mid, on_m = self._limb_obs(o, L)
-        on_m = on_m & on_e
-        on = {"reach": on_e, "swivel": on_m, "endrot": on_r}[kind]
         if H:
             oneh, onrh, onmh = self._limb_on_h(hm, L)
             onh = {"reach": oneh, "swivel": onmh & oneh, "endrot": onrh}[kind]
             if not onh.any():
                 return val
-        elif not bool(on.any()):
+        end, on_e, end_rot, on_r, mid, on_m = self._limb_obs(o, L)
+        on_m = on_m & on_e
+        on = {"reach": on_e, "swivel": on_m, "endrot": on_r}[kind]
+        if not H and not bool(on.any()):
             return val
-        J, G = self._geometry_sub(d, fr, need_j=(b,), need_g=(par,))
-        Gp = G[par].transpose(-1, -2)
-        p_t = (Gp @ (end - J[b])[..., None])[..., 0]
+        if bases is None:
+            J, G = self._geometry_sub(d, fr, need_j=(b,), need_g=(par,))
+            origin, parent = J[b], G[par]
+        else:
+            if L not in bases:
+                bases[L] = self._limb_base(d, fr, L)
+            origin, parent = bases[L]
+        Gp = parent.transpose(-1, -2)
         if kind == "endrot":
             v = _rotvec(eb[f"q_{L}"].transpose(-1, -2) @ Gp @ end_rot) / sc
         elif kind == "swivel":
-            x = self._values(d, fr)
+            x = self._values_sub(d, fr, {f"{k}_{L}" for k in ("z", "w", "tau")})
             # the elbow / knee half-plane is undefined on a straight limb (and meaningless for an unreachable target)
             on = on & (x[f"w_{L}"].norm(dim=-1) > 0.17)
             if not bool(on.any()):
                 return val
-            e_t = (Gp @ (mid - J[b])[..., None])[..., 0]
+            e_t = (Gp @ (mid - origin)[..., None])[..., 0]
             psi_t = ch.swivel_for_mid(x[f"z_{L}"], x[f"w_{L}"], x[f"tau_{L}"][:, 0], e_t)
             v = _WRAP(psi_t - eb[f"psi_{L}"][:, 0])[:, None] / sc
         else:
             # direction exact; the bones' angle |w| from the distance; the forearm's place on that circle is drawn from
             # the model's density restricted to the circle (uniform arc-length measure; a fine grid with a random phase)
+            p_t = (Gp @ (end - origin)[..., None])[..., 0]
             P = p_t.shape[0]
             g, ok = ch.bend_from_dist(p_t.norm(dim=-1))
             vz = (ch.dir_coords(p_t) - eb[f"z_{L}"]) / sc[:, :2]
@@ -1210,7 +1441,10 @@ class EEBridgePrior(BridgePrior):
             w_c = g[:, None, None] * torch.stack([torch.cos(a), torch.sin(a)], -1)                     # (P,K,2)
             vw = (w_c - eb[f"w_{L}"][:, None]) / sc[:, None, 2:4]
             cand = torch.cat([vz[:, None].expand(-1, 256, -1), vw], -1)                             # (P,K,4)
-            nll = self.net.frame_dec.heads[j]._nll_fast(hj.repeat_interleave(256, 0), cand.reshape(P * 256, 4)).view(P, 256)
+            if hj.is_cuda and not torch.is_grad_enabled() and hj.dtype == torch.float32 and not torch.is_autocast_enabled():
+                nll = head.candidate_nll(hj, cand)
+            else:
+                nll = head._nll_fast(hj.repeat_interleave(256, 0), cand.reshape(P * 256, 4)).view(P, 256)
             if getattr(self, "hinge_arc", 0) and L in HINGE_ARC:
                 # hinge_arc: the elbow / knee bends only within the real data's range of directions (HINGE_ARC widened
                 # by this margin in degrees, True = 10; the full circle includes hyperextension)
@@ -1388,7 +1622,7 @@ class EEBridgePrior(BridgePrior):
         valid = torch.ones(P, n, dtype=torch.bool, device=dev)
         pr = torch.arange(P, device=dev)
         dec = self.net.frame_dec
-        stats = {"unreachable": 0, "reach": 0}
+        stats = {"unreachable": 0, "reach": 0, "draw_batches": 0, "retry_batches": 0, "candidate_draws": 0}
         col = None
         if collide is not None:                                                  # per-frame collision rejection
             from fulldexart.priors.models.scene import body_spheres, boxes_sdf
@@ -1444,6 +1678,51 @@ class EEBridgePrior(BridgePrior):
                 Jf_ = torch.stack([frame_joints(st["h"][:, i], st["tilt"][:, i], st["rot"][:, i], st["pos"][:, i], st["head"][:, i])
                                    for i in sorted(fixed)], 1)
                 plant_floor = (Jf_[:, :, [7, 8, 10, 11], 2] - H0F).amin(-1).amin(-1)
+        # The observations and state buffers live for one window. Updates to
+        # st are in place, so the graph reads the latest frames on each replay.
+        has_budget = obs is not None and bool((obs["budget_travel_on"] | obs["budget_turn_on"]).any())
+        conditioning = dict(obs, _has_budget=has_budget) if obs is not None else None
+        uncond = None
+        if text_cfg != 1.0 and obs is not None and bool(obs["text_on"].any()):
+            uncond = dict(conditioning, text_on=torch.zeros_like(obs["text_on"]))
+
+        def encode_frame(rk, q):
+            tok, _ = self.tokens(st["h"], st["tilt"], st["rot"])
+            neighbours = self.neighbours(rk, valid)
+            args = (tok, st["pos"], st["head"], stride, ctx, rk, valid)
+            # Encode the conditional last: it provides the interpolation bases.
+            if uncond is not None:
+                hu = self.inputs_ee(*args, uncond, neighbours=neighbours)[0][pr, q]
+            h, D, Pv, S, left = self.inputs_ee(*args, conditioning, neighbours=neighbours)
+            base_tok, base_mv = self._base
+            l = left[pr, q]
+            fr = dict(base_tok=base_tok[pr, q], base_mv=base_mv[pr, q], pos_l=st["pos"][pr, l], head_l=st["head"][pr, l],
+                      sc=S[pr, q], eb={k: v[pr, q] for k, v in self._ee_base.items()})
+            for L, (Ab, ws) in self._ee_world.items():
+                fr["wlA_" + L], fr["wlW_" + L] = Ab[pr, q], ws[pr, q]
+            return h[pr, q], hu if uncond is not None else None, Pv[pr, q], D[pr, q], fr, l, neighbours[1]
+
+        encode = encode_frame
+        if dev.type == "cuda" and not self.training and (n - len(fixed)) * (refine + 1) >= 16:
+            from torch.utils._pytree import tree_flatten, tree_unflatten
+            spec = None
+
+            def flat_frame(rk, q):
+                nonlocal spec
+                result = encode_frame(rk, q)
+                # Only tensor leaves go through Graphed.
+                if uncond is None:
+                    result = (result[0], *result[2:])
+                values, spec = tree_flatten(result)
+                return tuple(values)
+
+            replay = Graphed(flat_frame, "motion_window")
+
+            def encode(rk, q):
+                values = replay(rk, q)
+                result = tree_unflatten(list(values), spec)
+                return (result[0], None, *result[1:]) if uncond is None else result
+
         step_ = len(fixed) - 1
         for q, rk, Tr, in_last in schedule():
             step_ += 1                                                            # order position of q in the first pass
@@ -1456,35 +1735,18 @@ class EEBridgePrior(BridgePrior):
                                        st["pos"].reshape(P * n, 2), st["head"].reshape(P * n)).view(P, n, 22, 3)
                     rel_ = (Ja_[:, :, [7, 8, 10, 11], 2] - H0F).amin(-1)
                     isir_shift = torch.quantile(rel_, 0.05, dim=1)
-            tok, _ = self.tokens(st["h"], st["tilt"], st["rot"])
-            h_u = None
-            if text_cfg != 1.0 and obs is not None and "text_on" in obs and bool(obs["text_on"].any()):
-                # text dropped, encoded first so that the states inputs_ee keeps (self._base, self._ee_base, ...) are the
-                # conditional's
-                obs_u = dict(obs); obs_u["text_on"] = torch.zeros_like(obs["text_on"])
-                h_u = self.inputs_ee(tok, st["pos"], st["head"], stride, ctx, rk, valid, obs_u)[0]
-            h, D, Pv, S, left = self.inputs_ee(tok, st["pos"], st["head"], stride, ctx, rk, valid, obs)
-            base_tok, base_mv = self._base
-            l = left[pr, q]
+            hq_, hqu_, prevq, current, fr, l, right = encode(rk, q.contiguous())
             T = torch.full((P,), float(temperature if Tr is None else Tr), device=dev)
             if temp_fine is not None and Tr is None:
-                _, right = self.neighbours(rk, valid)
                 gap = torch.maximum(q - l, torch.where(right[pr, q] >= 0, right[pr, q] - q, torch.full_like(q, n)))
                 T = torch.where(gap <= fine_gap, torch.full_like(T, float(temp_fine)), T)
-            fr = dict(base_tok=base_tok[pr, q], base_mv=base_mv[pr, q], pos_l=st["pos"][pr, l], head_l=st["head"][pr, l],
-                      sc=S[pr, q], eb={k: v[pr, q] for k, v in self._ee_base.items()})
-            for L, (Ab, ws) in self._ee_world.items():
-                fr["wlA_" + L], fr["wlW_" + L] = Ab[pr, q], ws[pr, q]
             oq = {k: (v if k in WINDOW_KEYS else v[pr, q]) for k, v in obs.items() if k != "_ee"} if obs is not None else None
-            if oq is not None and bool((oq["budget_travel_on"] | oq["budget_turn_on"]).any()):
+            if has_budget:
                 known = rk < rk.gather(1, q[:, None])
                 path, turn = self.known_path(st["pos"], st["head"], known)
-                _, rgt = self.neighbours(rk, valid)
-                r_ = rgt[pr, q]
+                r_ = right[pr, q]
                 fr["bud"] = {"path": path, "turn": turn, "pl": st["pos"][pr, l], "hl": st["head"][pr, l],
                              "pr": st["pos"][pr, r_.clamp_min(0)], "hr": st["head"][pr, r_.clamp_min(0)], "has_r": r_ >= 0}
-            hq_, prevq = h[pr, q], Pv[pr, q]
-            hqu_ = h_u[pr, q] if h_u is not None else None
             # one sync for all the masks when they share a device (the same answer as any() over them)
             _on = [v for k, v in oq.items() if k.endswith("_on") and k != "text_on"] if oq is not None else []
             if _on and all(torch.is_tensor(v) and v.device == _on[0].device for v in _on):
@@ -1494,86 +1756,128 @@ class EEBridgePrior(BridgePrior):
             anyobs = anyobs or False
             plant_rows = None
             if plant_lambda > 0 and Tr is None:                                   # first pass: is q a coarse frame?
-                _, right_p = self.neighbours(rk, valid)
-                rp_ = right_p[pr, q]
+                rp_ = right[pr, q]
                 gmin = torch.minimum(q - l, torch.where(rp_ >= 0, rp_ - q, torch.full_like(q, 10 ** 6)))
                 plant_rows = gmin >= plant_gap
                 if not bool(plant_rows.any()):
                     plant_rows = None
             K = max(n_try_now if (anyobs or col is not None) else 1, skate_K if (skate_lambda > 0 or contact_lambda > 0) else 1,
                     isir_K if isir_on else 1, plant_K if plant_rows is not None else 1)
-            Dcur = D[pr, q] if isir_on else None
-            rep = lambda x: x.repeat_interleave(K, 0) if torch.is_tensor(x) else {k: rep(v) for k, v in x.items()}  # noqa: E731
+            Dcur = current if isir_on else None
+            def rep(x):
+                return x.repeat_interleave(K, 0)
+
+            # A retry can only drop rows that became feasible. If its size
+            # is unchanged, both the rows and their order are identical.
+            repeated = None
+
             def draw(rows):
-                """K candidates of frame q for the windows `rows`: the decoded blocks (R*K, ...) and their statistics, and
-                with K > 1 the reach excess of each candidate (R, K) and its joints."""
+                """Draw fresh candidates while retaining this frame's fixed conditioning inputs."""
+                nonlocal repeated
                 R = len(rows)
-                sub = lambda x: x[rows] if torch.is_tensor(x) else {k: sub(v) for k, v in x.items()}  # noqa: E731
-                frK, oK = rep(sub(fr)), (rep(sub(oq)) if oq is not None else None)
-                hK, pK, TK = rep(hq_[rows]), rep(prevq[rows]), rep(T[rows])
-                hKu = rep(hqu_[rows]) if hqu_ is not None else None
+                # Count actual sampling work from host sizes, including shrinking retries.
+                stats["draw_batches"] += 1
+                stats["candidate_draws"] += R * K
+                if repeated is None or repeated[0] != R:
+                    def expand(x):
+                        if torch.is_tensor(x):
+                            return rep(x if rows is pr else x[rows])
+                        return {k: expand(v) for k, v in x.items()}
+
+                    frK = expand(fr)
+                    oK = expand(oq) if oq is not None else None
+                    hK, pK, TK = rep(hq_[rows]), rep(prevq[rows]), rep(T[rows])
+                    hKu = rep(hqu_[rows]) if hqu_ is not None else None
+                    hm = _host_masks(oK) if oK is not None else None
+                    plan = {"known": {}, "coordinates": {}, "gates": {}}
+                    repeated = R, frK, oK, hK, pK, TK, hKu, hm, plan
+                _, frK, oK, hK, pK, TK, hKu, hm, plan = repeated
+                # The sampled root replaces four leg bases during a draw.
+                if K > 1 and (n_try_max or 0) >= 2 * K:
+                    frK = dict(frK, eb=frK["eb"].copy())
                 d = hq_.new_zeros(R * K, self.ne, MAX_DIM)
                 st_k = {"unreachable": 0, "reach": 0, "lw": hq_.new_zeros(R * K),
                         "touched": torch.zeros(R * K, self.ne, dtype=torch.bool, device=dev), "pen": hq_.new_zeros(R * K)}
                 # the block decoder's hidden states, updated block by block (motion.DecHiddenKV / DecHiddenInc)
                 inc, inc_u = (DecHiddenKV if hK.is_cuda and not torch.is_grad_enabled() else DecHiddenInc)(dec, hK, d, pK, dec.order), None
-                # the frame's masks on the host, one transfer (_host_masks)
-                hm = _host_masks(oK) if (oK is not None) else None
+                runs = {}
+                if (isinstance(inc, DecHiddenKV) and hKu is None and hK.dtype == torch.float32
+                        and not torch.is_autocast_enabled() and leg_temp == trunk_temp == 1.0):
+                    if "runs" not in plan:
+                        plan["runs"] = self._free_blocks(inc.ordl, hm, gate_now)
+                    runs = plan["runs"]
+                if runs:
+                    d = inc.S.values.zero_()
+                # A fresh draw has fresh root and torso transforms. Arm and leg
+                # increments never move their own or one another's bases.
+                bases = {} if hK.is_cuda and not torch.is_grad_enabled() else None
+                skip_to = 0
                 for t in range(self.ne):
+                    if bases and not self.names[inc.ordl[t]].endswith(LIMB_KEYS):
+                        bases.clear()
+                    if t < skip_to:
+                        continue
+                    if t in runs:
+                        skip_to = runs[t]
+                        inc.draw_free(t, skip_to, TK[:, None, None])
+                        continue
                     j = inc.ordl[t]                                             # host copy of dec.order
                     if self.names[j] == "reach_leg_l":        # root drawn: world-anchored leg bases
                         self._update_leg_base(d, frK)
-                    hh = inc.at(t)
                     Tj = TK * leg_temp if (leg_temp != 1.0 and "_leg_" in self.names[j] and not self.names[j].startswith("contact")) else TK
                     if trunk_temp != 1.0 and (self.names[j] == "spine" or self.names[j].endswith("_torso")):
                         Tj = TK * trunk_temp
-                    kx = self._known(j, d, frK, oK, hm) if oK is not None else None
-                    if kx is None and hKu is not None:                         # text guidance
-                        if inc_u is None:
-                            inc_u = DecHiddenInc(dec, hKu, d, pK, dec.order)
-                        hhu = inc_u()[:, t]
-                        val = dec.heads[j].sample_cfg(hh, hhu, text_cfg, Tj[:, None, None])
-                    elif kx is None:
-                        val = dec.heads[j].sample(hh, Tj[:, None, None])
+                    # End rotations depend on the sampled chain and leg reaches
+                    # on the new root. Only the other constraints survive retries.
+                    if oK is None:
+                        kx = None
+                    elif j in plan["known"]:
+                        kx = plan["known"][j]
                     else:
-                        val = dec.heads[j].sample_given(hh, kx[0], kx[1], Tj[:, None, None])
-                        st_k["lw"] += dec.heads[j].log_marginal(hh, kx[0], kx[1])
-                        st_k["touched"][:, j] |= kx[1].any(-1)
+                        kx = self._known(j, d, frK, oK, hm, plan["coordinates"])
+                        if not self.names[j].startswith(("endrot_", "reach_leg_")):
+                            plan["known"][j] = kx
+                    direct = (kx is None and hKu is None and isinstance(inc, DecHiddenKV)
+                              and hK.dtype == torch.float32 and not torch.is_autocast_enabled())
+                    if direct:
+                        hh, val = inc.draw(t, Tj[:, None, None])
+                    else:
+                        hh = inc.at(t)
+                        if kx is None and hKu is not None:                         # text guidance
+                            if inc_u is None:
+                                inc_u = DecHiddenInc(dec, hKu, d, pK, dec.order)
+                            hhu = inc_u()[:, t]
+                            val = dec.heads[j].sample_cfg(hh, hhu, text_cfg, Tj[:, None, None])
+                        elif kx is None:
+                            val = dec.heads[j].sample(hh, Tj[:, None, None])
+                        else:
+                            val, marginal = dec.heads[j].sample_given(
+                                hh, kx[0], kx[1], Tj[:, None, None], return_log_marginal=True,
+                                all_known=len(kx) == 3 and kx[2].all())
+                            st_k["lw"] += marginal
+                            st_k["touched"][:, j] |= kx[1].any(-1)
                     v0 = val
                     if oK is not None and gate_now:
-                        val = self._gate(j, hh, val, d, frK, oK, Tj, st_k, kx, hm=hm)
+                        val = self._gate(j, hh, val, d, frK, oK, Tj, st_k, kx, hm=hm, plan=plan["gates"])
                     if oK is not None:
-                        val = self._prefill(j, val, d, frK, oK, hh, Tj, st_k, hm=hm)
+                        val = self._prefill(j, val, d, frK, oK, hh, Tj, st_k, hm=hm, bases=bases)
                     st_k["touched"][:, j] |= (val != v0).any(-1)
                     d[:, j, :self.dims_e[j]] = val
-                    inc.update(t, d)
+                    if not runs:
+                        inc.update(t, d)
                     if inc_u is not None:
                         inc_u.update(t, d)
+                if runs:
+                    # Preserve the ordinary (val != v0) check for NaNs. Keep
+                    # results independent of subsequent draws using this state.
+                    st_k["touched"] |= d.isnan().any(-1)
+                    d = d.clone()
                 if isir_on:                                                       # i-SIR: the current value is candidate 0
                     d.view(R, K, self.ne, MAX_DIM)[:, 0] = Dcur[rows]
                 if K == 1:
                     return d, st_k, None, None
                 J, Gm = self._geometry(d, frK)
-                exc = torch.zeros(R * K, device=dev)
-                if rom is not None and oK is not None:                       # prescribed orientations within the joint's range
-                    for L in LIMB_KEYS:
-                        on_r = self._limb_obs(oK, L)[3]
-                        _, _, m_, e_ = LIMBS[L][0]
-                        rv_ = _rotvec(Gm[:, m_].transpose(-1, -2) @ Gm[:, e_])
-                        lim = rom.get("wrist" if L.startswith("arm") else "ankle")
-                        if lim is not None:
-                            exc = exc + (rv_.norm(dim=-1) - lim).clamp_min(0) * on_r.float()
-                        if rom.get("wrist_axes") is not None and L.startswith("arm"):   # per axis: WRIST_ROM + this margin
-                            ex_ = wrist_excess(rv_, "left" if L == "arm_l" else "right", wrist_axes(self.fk, dev), float(rom["wrist_axes"]))
-                            exc = exc + ex_ * on_r.float()
-                if "bud" in frK:
-                    exc = exc + self._budget_excess(d, frK, oK)
-                for L in (self.limb_keys if oK is not None else ()):          # (no observations: only the anti-skating tilt)
-                    end, on_e = self._limb_obs(oK, L)[:2]
-                    dist = (end - J[:, LIMBS[L][0][1]]).norm(dim=-1)
-                    ln = self.limbs[L].lens
-                    reach = ln.sum() * (reach_frac if L.startswith("arm") else 1.0)
-                    exc = exc + ((dist - reach).clamp_min(0) + ((ln[0] - ln[1]).abs() - dist).clamp_min(0)) * on_e.float()
+                exc = self._candidate_excess(J, Gm, d, frK, oK, rom, reach_frac)
                 if col is not None:                                               # body spheres inside the scene / boxes
                     c_, r_ = body_spheres(J, exclude=col["exclude"])              # (R*K,S,3), (S,)
                     sd_ = torch.full(c_.shape[:-1], 1e3, device=dev)
@@ -1593,18 +1897,25 @@ class EEBridgePrior(BridgePrior):
                 # frame's candidates when it reaches every target or misses by less
                 for _ in range(max(0, (n_try_max or 0) // K - 1)):
                     bad = ~(exc <= 1e-6).any(-1)
-                    if not bool(bad.any()):
-                        break
                     rows = bad.nonzero()[:, 0]
+                    if not len(rows):
+                        break
+                    stats["retry_batches"] += 1
                     d2, st2, exc2, J2 = draw(rows)
                     better = (exc2 <= 1e-6).any(-1) | (exc2.amin(-1) < exc[rows].amin(-1))
-                    rb = rows[better]
-                    d.view(P, K, self.ne, MAX_DIM)[rb] = d2.view(-1, K, self.ne, MAX_DIM)[better]
-                    st_k["lw"].view(P, K)[rb] = st2["lw"].view(-1, K)[better]
-                    st_k["touched"].view(P, K, self.ne)[rb] = st2["touched"].view(-1, K, self.ne)[better]
-                    st_k["pen"].view(P, K)[rb] = st2["pen"].view(-1, K)[better]
-                    J.view(P, K, *J.shape[1:])[rb] = J2.view(-1, K, *J2.shape[1:])[better]
-                    exc[rb] = exc2[better]
+                    # Boolean indexing materializes the same variable-length
+                    # selection six times, synchronizing CUDA each time. Every
+                    # retry row is unique, so select in place at fixed size.
+                    def merge(current, trial):
+                        old = current.view(P, -1)
+                        old[rows] = torch.where(better[:, None], trial.reshape(len(rows), -1), old[rows])
+
+                    merge(d, d2)
+                    for field in ("lw", "touched", "pen"):
+                        merge(st_k[field], st2[field])
+                    merge(J, J2)
+                    merge(exc, exc2)
+                repeated = None
                 # among the draws where every target is attainable, resample by the density of the prescribed values
                 # given the rest of the draw (importance resampling: conditions the free blocks on the later prescribed
                 # ones, e.g. the arm's twist on the hand orientation); none attainable: the least excess
@@ -1612,8 +1923,7 @@ class EEBridgePrior(BridgePrior):
                 anyf = feas.any(-1)
                 lw = st_k["lw"].view(P, K)
                 if skate_lambda > 0 or contact_lambda > 0:                      # anti-skating tilt against the known neighbours
-                    _, right_ = self.neighbours(rk, valid)
-                    r_ = right_[pr, q]
+                    r_ = right[pr, q]
                     Fc = J[:, FEET].view(P, K, len(FEET), 3)
                     phi = torch.zeros(P, K, device=dev); ncon = torch.zeros(P, K, device=dev)
                     for nb, ok_ in ((l, torch.ones_like(r_, dtype=torch.bool)), (r_.clamp_min(0), r_ >= 0)):

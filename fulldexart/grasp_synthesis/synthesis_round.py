@@ -162,6 +162,14 @@ class Round:
                         continue
                     sub = out / 'fitjobs' / ep / f'{v}__{key.replace("::", "__")}.json'
                     sub.write_text(json.dumps({key: rec}), encoding='utf-8')
+                    fit_log = out / 'logs' / f'fits_{v}_{key.replace("::", "__")}.log'
+                    # Even on the first pass, an entirely gated pair needs only
+                    # the infeasibility report and adapted placements.
+                    from fulldexart.grasp_synthesis.optimization_stage import finish_if_complete
+                    fit_dir = self.episodes / key.split('::')[0] / 'stage3' / fit_folder(tag, v)
+                    top = int(self.cfg.grasp_synthesis.placement.top_k)
+                    if finish_if_complete(sub, key, rec, fit_dir, self.nontarget_gate, top, fit_log):
+                        continue
                     args = [sub, '--folder', fit_folder(tag, v), '--episodes', self.episodes, '--device', self.device,
                             '--bounds-frame', BOUNDS_FRAME[v], '--seat-crop', self.seat_crop]
                     if self.contact_patch_weight is not None:
@@ -170,7 +178,7 @@ class Round:
                         args += ['--no-rigid-group']
                     if self.nontarget_gate != 'hand_first':
                         args += [f'--gate={self.nontarget_gate}']
-                    jobs.append((args, out / 'logs' / f'fits_{v}_{key.replace("::", "__")}.log'))
+                    jobs.append((args, fit_log))
         log(len(jobs), 'optimization jobs')
         with ThreadPoolExecutor(self.par_fit) as pool:
             list(pool.map(lambda j: self.stage('optimization', 'optimization_stage', j[0], j[1], max(1, self.threads // self.par_fit)),

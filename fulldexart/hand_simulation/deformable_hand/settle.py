@@ -1637,11 +1637,11 @@ class Tracker:
         Rw, Tw = m.global_transforms(rel, root=np.eye(3), root_t=root_t)
         return ((rel, root_t), Rw, Tw, m.joints[0] + root_t)
 
-    def freeze(self, pose, part_pose=None, halo_mm=5.0):
-        """Fixes the skin crop and edges at a pose for evaluate_batch."""
+    def freeze(self, pose, part_pose=None, halo_mm=5.0, *, halo_only=False):
+        """Freeze the crop, optionally skipping edges for graph='own' batches."""
         pose_k, _, _, cw = self._transforms(pose)
-        self._graph = self.lc.graph_t(pose_k, self._obj(cw, part_pose), halo_mm=halo_mm)
-        return 0 if self._graph is None else len(self._graph['keep'])
+        self._graph = self.lc.graph_t(pose_k, self._obj(cw, part_pose), halo_mm=halo_mm, halo_only=halo_only)
+        return 0 if self._graph is None else len(self._graph['halo' if halo_only else 'keep'])
 
     def evaluate_batch(self, poses, part_pose=None, graph='own', node=True, max_nodes=MAX_NODES, extras=True):
         """The contact at many poses against the stick history as it stands (peeked). graph 'own': each pose's own
@@ -1660,24 +1660,22 @@ class Tracker:
         Mv = f32(self.M if not self.is_rhand else np.ones(3))
         sc = self.sc
         onset_all = f32(self.hist.onset)
-        state = {}
         fx_ = getattr(self.base, 'fixed', None)
         hold_t = None if self.hold_rows is None else torch.as_tensor(self.hold_rows, device=dev)
 
-        def part_frame(x, bidx):
-            c = cwT if bidx is None else cwT[bidx]
-            return ((c + sc * (x - c)) * Mv - tt) @ Rt
-
-        def prep(x, bidx):
-            pq = part_frame(x, bidx)
+        def prep(x, bidx, idx=None, *, packed=False):
+            # Packed crops have one pose index per node, shared crops one per batch row.
+            if packed:
+                c_ = cwT[bidx, 0][None]
+            else:
+                c_ = cwT if bidx is None else cwT[bidx]
+            pq = ((c_ + sc * (x - c_)) * Mv - tt) @ Rt
             d, gb = self.base.query_t(pq.reshape(-1, 3))
             d, gb = (d.reshape(x.shape[:2]), gb.reshape(x.shape))
-            idx = state['keep']
             gc = gb @ Rt.T
             xc_ = gf = None
             dU, gU = (d, gc)
             if fx_ is not None:
-                c_ = cwT if bidx is None else cwT[bidx]
                 xc_ = (c_ + sc * (x - c_)) * Mv
                 df, gf = fx_.query_t(xc_.reshape(-1, 3))
                 df, gf = (df.reshape(x.shape[:2]), gf.reshape(x.shape))
@@ -1701,18 +1699,15 @@ class Tracker:
             return (dU / sc, gU * Mv, sl_c * Mv)
 
         gph = self._graph
+        from functools import partial
+
         if graph == 'own':
-            state['keep'] = None
             graphs = self.lc.graphs_t(Rw, Tw, gph['halo'], prep)
-
-            def prep_b(x, bidx):
-                state['keep'] = graphs[int(bidx[0])]['keep']
-                return prep(x, bidx)
-
-            out_b = self.lc.evaluate_batch_t(Rw, Tw, graphs, prep_b, mu=self.mu, max_nodes=max_nodes)
+            out_b = self.lc.evaluate_batch_t(Rw, Tw, graphs, partial(prep, packed=True),
+                                             mu=self.mu, max_nodes=max_nodes, packed=True)
         else:
-            state['keep'] = gph['keep']
-            out_b = self.lc.evaluate_batch_t(Rw, Tw, gph, prep, mu=self.mu, max_nodes=max_nodes)
+            prepare = partial(prep, idx=gph['keep'])
+            out_b = self.lc.evaluate_batch_t(Rw, Tw, gph, prepare, mu=self.mu, max_nodes=max_nodes)
         mu = self.mu
         mir = 1.0 if self.is_rhand else self.M
         dd_by_b = {}

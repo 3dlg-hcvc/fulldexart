@@ -121,11 +121,10 @@ class BridgeNet(nn.Module):
         allow[:, 1:n + 1, 1:n + 1] = rj[:, None, :] <= rj[:, :, None]            # content i <- content j, rank j <= rank i
         allow[:, n + 1:2 * n + 1, 1:n + 1] = rj[:, None, :] < rj[:, :, None]      # query i <- content j, rank j < rank i
         allow[:, :, 2 * n + 1:] = (ohas & valid)[:, None, :]
-        idx = torch.arange(1, L, device=cfeat.device)
-        allow[:, idx, idx] = True                                                 # self (keeps padded rows finite)
+        allow.diagonal(dim1=1, dim2=2).fill_(True)                                                 # self (keeps padded rows finite)
         mask = torch.zeros(B, L, L, device=cfeat.device).masked_fill(~allow, float("-inf"))
         mask = mask.repeat_interleave(self.nheads, 0)
-        h = self.norm(self.tf(seq, mask=mask))
+        h = self.norm(self.tf(seq, mask=mask, is_causal=False))
         return h[:, n + 1:2 * n + 1]
 
 
@@ -216,7 +215,7 @@ class BridgePrior(MotionPrior):
             out[..., 13] = on
         return out
 
-    def inputs(self, tok, pos, head, stride, ctx, rank, valid, obs=None):
+    def inputs(self, tok, pos, head, stride, ctx, rank, valid, obs=None, *, neighbours=None):
         """tok (B,n,16,MAX_DIM), pos (B,n,2), head (B,n), stride (B,), ctx (B,C) raw, rank (B,n), valid (B,n)
         -> query hidden h (B,n,W), increments d (B,n,NM,MAX_DIM), prev (B,n,NM,MAX_DIM), scale (B,n,NM,MAX_DIM),
         left (B,n).  Frame q's density is conditioned on every frame of lower rank; it is predicted as a residual from
@@ -229,7 +228,7 @@ class BridgePrior(MotionPrior):
         t = torch.arange(n, device=dev)[None].float() * dt[:, None]
         rw = planar_move(pos[:, :1].expand(-1, n, -1), head[:, :1].expand(-1, n), pos, head)   # root in window frame
         cfeat = torch.cat([pf, _root_feat(rw), _time_feat(t)], -1)
-        left, right = self.neighbours(rank, valid)
+        left, right = self.neighbours(rank, valid) if neighbours is None else neighbours
         has_r = right >= 0
         ri = right.clamp_min(0)
         g = lambda x, i: torch.gather(x, 1, i.view(B, n, *([1] * (x.dim() - 2))).expand(-1, -1, *x.shape[2:]))  # noqa: E731

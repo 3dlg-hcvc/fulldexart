@@ -32,8 +32,8 @@ def sdf_sphere(P, prim, device=None):
     return (P - c).norm(dim=-1) - r
 
 
-def _capped_cylinder(P, center, axis, radius, height, device):
-    a, e1, e2 = _axis_frame(axis, device)
+def _capped_cylinder(P, center, axis, radius, height, device, frame=None):
+    a, e1, e2 = _axis_frame(axis, device) if frame is None else frame
     c = _t(center, device)
     d = P - c
     z = d @ a
@@ -48,7 +48,7 @@ def _capped_cylinder(P, center, axis, radius, height, device):
 def sdf_cylinder(P, prim, device=None):
     device = device or P.device
     return _capped_cylinder(P, prim["center"], prim["axis"],
-                            float(prim["radius"]), float(prim["height"]), device)
+                            float(prim["radius"]), float(prim["height"]), device, prim.get("_frame"))
 
 
 def sdf_disk(P, prim, device=None):
@@ -63,7 +63,11 @@ def sdf_box(P, prim, device=None):
     local = (P - c) @ R.t()                   # world -> local (matches fit_box)
     q = local.abs() - half
     outside = torch.clamp(q, min=0).norm(dim=-1)
-    inside = torch.clamp(q.max(dim=-1).values, max=0.0)
+    if prim.get("_prepared"):
+        # Match max's first-axis tie rule without a scatter in backward.
+        inside = torch.clamp(q[torch.arange(len(q), device=device), q.argmax(-1)], max=0.0)
+    else:
+        inside = torch.clamp(q.max(dim=-1).values, max=0.0)
     return outside + inside
 
 
@@ -178,6 +182,16 @@ def nearest_surface_mesh(P, tris, tri_normals, chunk=4096, return_face_indices=F
     """
     if P.dtype != torch.float32:
         P = P.float()
+    best_cp, best_idx = closest_mesh_points(P, tris, chunk)
+    n = tri_normals[best_idx]                                     # (N,3)
+    signed = ((P - best_cp) * n).sum(-1)                          # (N,)
+    if return_face_indices:
+        return best_cp, n, signed, best_idx
+    return best_cp, n, signed
+
+
+def closest_mesh_points(P, tris, chunk=4096):
+    """Closest points and face IDs, without normal and signed-distance calculations."""
     T = tris.shape[0]
     best_d2 = None; best_cp = None; best_idx = None
     for s in range(0, T, chunk):
@@ -194,11 +208,7 @@ def nearest_surface_mesh(P, tris, tri_normals, chunk=4096, return_face_indices=F
             best_d2 = torch.where(take, d2j, best_d2)
             best_cp = torch.where(take[:, None], cpj, best_cp)
             best_idx = torch.where(take, j + s, best_idx)
-    n = tri_normals[best_idx]                                     # (N,3)
-    signed = ((P - best_cp) * n).sum(-1)                          # (N,)
-    if return_face_indices:
-        return best_cp, n, signed, best_idx
-    return best_cp, n, signed
+    return best_cp, best_idx
 
 
 def mesh_winding_inside(P, tris, chunk=512):
@@ -256,3 +266,13 @@ def sdf(P, prim, device=None):
     if P.dtype != torch.float32:
         P = P.float()
     return SDF[prim["type"]](P, prim, device)
+
+def prepare_primitive(prim, device):
+    """Move fixed geometry to the solver device once, including cylinder axes."""
+    p = dict(prim, _prepared=True)
+    for key in ("center", "rotation", "half_extents"):
+        if key in p and p[key] is not None:
+            p[key] = _t(p[key], device)
+    if p["type"] in ("cylinder", "disk"):
+        p["_frame"] = _axis_frame(p["axis"], device)
+    return p

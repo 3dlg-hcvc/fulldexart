@@ -3,6 +3,7 @@ of the object's fixed parts.
 """
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 GATE_MM = 20.0
 TRUNK = ((0, 3, "pelvis"), (3, 6, "spine"), (6, 9, "chest"), (9, 12, "upper chest"), (12, 15, "neck"))
@@ -48,25 +49,36 @@ def make_gate(e):
                     P.append(_triangle_surface_samples(np.asarray(v, np.float64)[np.asarray(f, np.int64)], 0.02))
             except Exception as ex:
                 print(f"[gate] object geometry unavailable: {type(ex).__name__}: {str(ex)[:120]}", flush=True)
-            st["P"] = np.concatenate(P) if P else np.zeros((0, 3))
+            samples = np.concatenate(P) if P else np.zeros((0, 3))
+            st["P"] = cKDTree(samples[np.isfinite(samples).all(axis=1)])
         return st["P"]
 
     def gate(Jg):
         Jg = np.asarray(Jg, np.float64)
-        P = points(Jg)
+        tree = points(Jg)
         worst = 0.0
-        if not len(P):
+        if not tree.n:
             return 0.0
         for Jp in Jg:
             nk = Jp[15] - Jp[12]
             hc = Jp[15] + nk / max(float(np.linalg.norm(nk)), 1e-09) * h_len
             (lo, hi) = (np.minimum(Jp.min(0), hc) - 0.25, np.maximum(Jp.max(0), hc) + 0.25)
-            Q = P[np.all((P > lo) & (P < hi), axis=1)]
-            if not len(Q):
-                continue
-            worst = max(worst, r_head - float(np.linalg.norm(Q - hc, axis=1).min()))
+            # Only positive penetrations can change worst. A ball about each
+            # segment midpoint with radius half its length plus its thickness
+            # contains the entire capsule. Keep the original strict box test.
+            def nearby(center, radius):
+                ids = tree.query_ball_point(center, radius + 1e-9)
+                Q = tree.data[ids]
+                return Q[np.all((Q > lo) & (Q < hi), axis=1)]
+
+            Q = nearby(hc, r_head)
+            if len(Q):
+                worst = max(worst, r_head - float(np.linalg.norm(Q - hc, axis=1).min()))
             for j0, j1, nm in TRUNK:
-                worst = max(worst, rad[nm] - float(_seg(Q, Jp[j0], Jp[j1]).min()))
+                a, b = Jp[j0], Jp[j1]
+                Q = nearby((a + b) * 0.5, rad[nm] + 0.5 * np.linalg.norm(b - a))
+                if len(Q):
+                    worst = max(worst, rad[nm] - float(_seg(Q, a, b).min()))
         return max(worst, 0.0) * 1000
 
     return gate

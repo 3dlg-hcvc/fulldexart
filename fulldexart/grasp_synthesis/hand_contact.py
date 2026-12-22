@@ -68,6 +68,7 @@ class HandContact:
         self.PV, self.PF = np.asarray(part.vertices, float), np.asarray(part.faces, np.int64)
         self.device, self.is_rhand, self.field = device, bool(is_rhand), field
         self.tree = part_tree
+        self.grips = {}
         self.F = np.asarray(K.mano_faces(dict(is_rhand=is_rhand), device), np.int64)
         self.axes = flex_axes(device, is_rhand)
         self.finger_of_v = K._finger_of_vertex()
@@ -88,24 +89,20 @@ class HandContact:
         s = float(params['scale'])
         return (s * o.vertices + torch.as_tensor(np.asarray(params['transl'], np.float32).reshape(1, 1, 3), device=self.device)).cpu().numpy()
 
+    @torch.no_grad()
     def _native_forward(self, params, hand_poses):
-        from fulldexart.scene.body_model import mano_smplx_vertex_ids
-        from fulldexart.scene.pose_refinement import body_geometry
-        from fulldexart.scene.native_hand_factorization import select_model
-        from fulldexart.scene import native_smplx_hand as NH
+        from fulldexart.priors.models.fastgraph import Graphed
+        from fulldexart.scene.native_smplx_hand import _hand_vertices
+
         context = params['native_smplx_hand']
-        side = 'right' if bool(params.get('is_rhand', True)) else 'left'
-        dev, T = self.device, len(hand_poses)
-        f32 = lambda x: torch.as_tensor(np.asarray(x, np.float32), device=dev)  # noqa: E731
-        model = select_model(context, dev)
-        betas = f32(context['body_betas']).reshape(1, -1)
-        betas = torch.nn.functional.pad(betas, (0, model.num_betas - betas.shape[1]))
-        prepared = dict(model=model, betas=betas, geometry_vertex_ids=torch.as_tensor(mano_smplx_vertex_ids(side), device=dev).long(),
-                        left_hand_pose=torch.zeros(T, 45, device=dev), right_hand_pose=torch.zeros(T, 45, device=dev))
-        prepared[side + '_hand_pose'] = f32(hand_poses).reshape(T, 45) - NH.pose_mean(context, side, dev)
-        with torch.no_grad():
-            out = body_geometry(torch.zeros(T, 63, device=dev), f32(params['global_orient']).reshape(1, 3).expand(T, 3),
-                                torch.zeros(T, 3, device=dev), prepared, return_verts=True)
-        wrist = out.joints[:, 21 if side == 'right' else 20]
-        V = out.vertices + (f32(params['transl']).reshape(1, 3) - wrist)[:, None]
-        return V.cpu().numpy()
+        right = bool(params.get('is_rhand', True))
+        count = len(hand_poses)
+        # Each placement sweeps the same body through a new set of finger angles.
+        key = (right, count, context['gender'], context.get('deformation'), tuple(context['body_betas']))
+        if getattr(self, '_sweep_key', None) != key:
+            vertices = _hand_vertices(context, right, self.device, count)
+            self._sweep = Graphed(vertices, 'grip sweep')
+            self._sweep_key = key
+        f32 = lambda x: torch.as_tensor(np.asarray(x, np.float32), device=self.device)
+        v = self._sweep(f32(hand_poses), f32(params['global_orient']), f32(params['transl']))
+        return v.reshape(count, -1, 3).cpu().numpy()

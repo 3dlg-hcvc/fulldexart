@@ -37,6 +37,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
+from fulldexart.hand_simulation.deformable_hand.contact_graph import knn_graph
+
 from fulldexart.hand_simulation.deformable_hand.hand_data import object_from_spec
 from fulldexart.hand_simulation.deformable_hand.hand_region import SIDES, HandRegions
 
@@ -54,16 +56,6 @@ def _init():
     bone = m.nodes[m.node_kind == 2]
     thick, _ = cKDTree(bone).query(m.skin_vertices)
     _G.update(hr=hr, rest_n=rest_n, thick=thick)
-
-
-def knn_graph(x, k):
-    """Symmetric k-nearest-neighbour graph (both directions of every pair, no self loops): connected on the coarse
-    palm skin (2-3 mm edges) as on the fine pads (0.5 mm), where a fixed radius is either empty or dense."""
-    _, nb = cKDTree(x).query(x, k=k + 1)
-    src = nb[:, 1:].ravel()
-    dst = np.repeat(np.arange(len(x)), k)
-    e = np.unique(np.concatenate([np.stack([dst, src], 1), np.stack([src, dst], 1)]), axis=0)
-    return e.T.astype(np.int32)
 
 
 def extract(args):

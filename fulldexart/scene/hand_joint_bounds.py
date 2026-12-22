@@ -103,13 +103,17 @@ class HandJointBounds:
 
     def project(self, hp):
         """The pose with every component clamped to its range."""
-        basis = self.basis.to(hp)
+        # Bounds are fixed for the entire fit. Reports still use the CPU copy.
+        if getattr(self, "_project_key", None) != (hp.device, hp.dtype):
+            self._project_bounds = (self.basis.to(hp), self.lower.to(hp), self.upper.to(hp))
+            self._project_key = (hp.device, hp.dtype)
+        basis, lower, upper = self._project_bounds
         rv = hp.reshape(15, 3)
         angle = rv.norm(dim=-1, keepdim=True)
         wrapped = torch.remainder(angle + np.pi, 2 * np.pi) - np.pi
         rv = rv * torch.where(angle < 1e-06, torch.ones_like(angle), wrapped / angle.clamp_min(1e-09))
         q = torch.einsum("jdc,jc->jd", basis, rv)
-        q = torch.maximum(self.lower.to(hp), torch.minimum(self.upper.to(hp), q))
+        q = torch.maximum(lower, torch.minimum(upper, q))
         return torch.einsum("jdc,jd->jc", basis, q).reshape_as(hp)
 
     def report(self, hp):

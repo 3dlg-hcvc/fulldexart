@@ -392,7 +392,7 @@ class _SelfCollisionTerm:
         return torch.cat((
             vertices[self.parts[finger]], triangles.mean(dim=1)), dim=0)
 
-    def loss(self, vertices):
+    def loss(self, vertices, *, static=False):
         terms = []
         names = tuple(self.parts)
         # ``torch.cdist`` evaluates a quadratic expansion. In float32, applying it
@@ -409,7 +409,7 @@ class _SelfCollisionTerm:
                     points[left], points[right])
                 deficit = torch.relu(
                     self.pair_clearance[(left, right)] - distance)
-                if bool((deficit > 0).any()):
+                if static or bool((deficit > 0).any()):
                     terms.append(deficit.pow(2).sum())
         return (torch.stack(terms).sum() if terms
                 else vertices.sum() * 0.0)
@@ -1242,8 +1242,8 @@ class _ContactKeep:
         d = signed[idx] if signed is not None else self.sdf_fn(V[idx])
         return (torch.softmax(-d / self.tau, dim=0) * d).sum()
 
-    def loss(self, V, signed=None):
-        if not self.on or self.ramp <= 0:
+    def loss(self, V, signed=None, *, ramp=None):
+        if not self.on or (ramp is None and self.ramp <= 0):
             return 0.0
         out = 0.0
         for idx, w in self.groups:
@@ -1251,7 +1251,7 @@ class _ContactKeep:
                 self._gap(V, idx, signed=signed) - self.tol,
                 min=0) / self.scale
             out = out + w * torch.where(x < 1.0, x.pow(2), 2.0 * x - 1.0)
-        return self.ramp * out
+        return (self.ramp if ramp is None else ramp) * out
 
     def report(self, V):
         """TRUE min gap per group, not the soft-min the loss uses. The loss's equilibrium
@@ -1296,6 +1296,40 @@ def build_opposition_term(base_params, prims, virtual_fingers, oppositions,
     return OPP.OppositionTerm.build(V0, sdf_fn, virtual_fingers, oppositions, faces,
                                     _region_of_vertex(), _faces_tensor(device),
                                     sdf_fn0=sdf_fn0, contact_verts=cverts, device=device)
+
+
+def _fixed_mano(model, betas, scale):
+    """MANO skinning for one shape. Prepare rest joints and parent indices before capture."""
+    from smplx.lbs import batch_rodrigues, blend_shapes, transform_mat, vertices2joints
+    from torch.nn.functional import pad
+
+    with torch.no_grad():
+        shaped = model.v_template + blend_shapes(betas.reshape(1, -1), model.shapedirs)
+        joints = vertices2joints(model.J_regressor, shaped).unsqueeze(-1)
+        parents = model.parents.tolist()
+        relative = joints.clone()
+        relative[:, 1:] -= joints[:, model.parents[1:]]
+        rest = pad(joints, [0, 0, 0, 1])
+        eye = torch.eye(3, device=betas.device, dtype=betas.dtype)
+        weights = model.lbs_weights.unsqueeze(0)
+
+    def vertices(hp, go, tr):
+        pose = torch.cat([go.reshape(1, 3), hp.reshape(1, 45)], 1) + model.pose_mean
+        rotations = batch_rodrigues(pose.reshape(-1, 3)).reshape(1, -1, 3, 3)
+        offsets = (rotations[:, 1:] - eye).reshape(1, -1) @ model.posedirs
+        posed = shaped + offsets.reshape(1, -1, 3)
+        local = transform_mat(rotations.reshape(-1, 3, 3), relative.reshape(-1, 3, 1)).reshape(1, -1, 4, 4)
+        # Match the library's joint order, including accumulation in backward.
+        chain = [local[:, 0]]
+        for i, parent in enumerate(parents[1:], 1):
+            chain.append(chain[parent] @ local[:, i])
+        transforms = torch.stack(chain, dim=1)
+        transforms = transforms - pad(transforms @ rest, [3, 0, 0, 0, 0, 0, 0, 0])
+        skin = (weights @ transforms.reshape(1, -1, 16)).reshape(1, -1, 4, 4)
+        homogeneous = torch.cat([posed, torch.ones_like(posed[:, :, :1])], dim=2)
+        return scale * (skin @ homogeneous.unsqueeze(-1))[0, :, :3, 0] + tr
+
+    return vertices
 
 
 def _solve_regrip(base_params, prims_old, prims_new, driven_specs,
@@ -1676,8 +1710,15 @@ def _solve_regrip(base_params, prims_old, prims_new, driven_specs,
                                 contact_groups=contact_groups, base_prims=plist_old,
                                 by_contact_region=OPP.BY_CONTACT_REGION, device=device)
 
+    fields = [psdf.prepare_primitive(p, device) for p in plist_new]
+
     def _sdf_new(P):
-        return torch.stack([psdf.sdf(P, p, device) for p in plist_new], 0).min(0).values
+        if len(fields) == 1:
+            return psdf.sdf(P, fields[0], device)
+        values = torch.stack([psdf.sdf(P, p, device) for p in fields], 0)
+        # Explicit indices preserve the first minimum on ties. The deterministic
+        # min backward otherwise copies scatter indices during CUDA capture.
+        return values[values.argmin(0), torch.arange(len(P), device=P.device)]
 
     # Non-detachment floor: one group per finger that was touching, plus one per annotated
     # contact-keypoint group (heavier). Only vertices the hand is free to move can be
@@ -1791,16 +1832,33 @@ def _solve_regrip(base_params, prims_old, prims_new, driven_specs,
         opt, T_max=max(iters + resolve_iters, 1), eta_min=0.002)
     _record_trace("contact_refit_initial", 0)
     final_objective = None
-    for it in range(iters + resolve_iters):
-        opt.zero_grad()
-        V, _ = mano_forward(dict(betas=betas, global_orient=go, hand_pose=hp,
-                                 transl=tr, scale=scale,
-                                 is_rhand=bool(base_params.get("is_rhand", True))), device)
-        wp = w_pen if it < iters else max(w_pen, 400.0)
+    # Geometry and tensor shapes stay fixed while penalties change with the schedule.
+    # Keep optimizer updates and the diagnostic trajectory outside capture.
+    replay = (hp.is_cuda and iters + resolve_iters >= 80 and scene_collision is None
+              and Fz is None and opp is None and all(p["type"] in ("box", "sphere", "cylinder", "disk") for p in fields)
+              and not torch.cuda.is_current_stream_capturing())
+
+    right = bool(base_params.get("is_rhand", True))
+
+    def original_hand(hp, go, tr):
+        return mano_forward(dict(betas=betas, global_orient=go, hand_pose=hp, transl=tr,
+                                 scale=scale, is_rhand=right), device)[0]
+
+    hand = original_hand
+    if replay:
+        prepared = _fixed_mano(get_model(device, right), betas, scale)
+        with torch.no_grad():
+            if torch.equal(prepared(hp, go, tr), original_hand(hp, go, tr)):
+                hand = prepared
+            else:
+                replay = False
+
+    def objective(hp, go, tr, weights):
+        V = hand(hp, go, tr)
+        wp, self_weight, ramp = weights
         loss = wp * torch.clamp(-_sdf_new(V[mov_t]), min=0).pow(2).sum()
         if self_collision is not None:
-            self_scale = 1.0 if it < iters else 3.0
-            loss = loss + self_scale * w_self * self_collision.loss(V)
+            loss = loss + self_weight * self_collision.loss(V, static=replay)
         if len(anchor):
             # Plain squared error, deliberately. A Huber/capped anchor lets unreachable
             # contacts "give up", but the cheap-to-move thumb then overshoots its target
@@ -1823,9 +1881,8 @@ def _solve_regrip(base_params, prims_old, prims_new, driven_specs,
             loss = loss + lock_a.loss(V)
         if lock_s is not None:
             loss = loss + lock_s.loss(V)
-        if keep.on:                         # ... and no finger may let go of the object
-            keep.ramp = min(1.0, max(0.0, (it - _keep_warm) / max(_keep_ramp, 1.0)))
-            loss = loss + keep.loss(V)
+        if keep.on and (replay or ramp > 0):
+            loss = loss + keep.loss(V, ramp=ramp)
         if stay_idx is not None and w_follow > 0:  # slip: follow the object, tangentially
             dsp = V[stay_idx] - stay_P0
             tan = dsp - (dsp * stay_n).sum(1, keepdim=True) * stay_n
@@ -1863,8 +1920,28 @@ def _solve_regrip(base_params, prims_old, prims_new, driven_specs,
             loss = loss + w_offaxis * (dlt - par).pow(2).sum(-1).mean()
         if free_wrist:
             loss = loss + w_reg * ((go - go0).pow(2).sum() + (tr - tr0).pow(2).sum())
+        return loss
+
+    schedule = [(w_pen if it < iters else max(w_pen, 400.0),
+                 (1.0 if it < iters else 3.0) * w_self,
+                 min(1.0, max(0.0, (it - _keep_warm) / max(_keep_ramp, 1.0))))
+                for it in range(iters + resolve_iters)]
+    evaluate = objective
+    if replay:
+        weights = hp.new_tensor(schedule)
+        try:
+            with torch.cuda.device(hp.device):
+                sample = tuple(x.detach().clone().requires_grad_(x.requires_grad) for x in (hp, go, tr, weights[0]))
+                evaluate = torch.cuda.make_graphed_callables(objective, sample, num_warmup_iters=2)
+        except RuntimeError as exc:
+            replay = False
+            print(f"Re-grip running eagerly ({str(exc).splitlines()[0]})", flush=True)
+    for it in range(iters + resolve_iters):
+        opt.zero_grad()
+        loss = evaluate(hp, go, tr, weights[it] if replay else schedule[it])
         loss.backward()
-        final_objective = float(loss.detach())
+        if it + 1 == iters + resolve_iters:
+            final_objective = float(loss.detach())
         if hp.grad is not None:
             hp.grad.mul_(pmask)                      # only participating fingers move
         opt.step()
@@ -1872,8 +1949,8 @@ def _solve_regrip(base_params, prims_old, prims_new, driven_specs,
         _clamp_pose_delta()
         if give:
             _clamp_wrist()                           # keep the wrist inside its allowance
-        if ((it + 1) % max(int(trace_every), 1) == 0
-                or it + 1 == iters + resolve_iters):
+        if trace_every and ((it + 1) % max(int(trace_every), 1) == 0
+                            or it + 1 == iters + resolve_iters):
             _record_trace(
                 "contact_refit_adam" if it < iters else
                 "contact_refit_collision_resolve",

@@ -30,6 +30,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from fulldexart.priors.models.fastgraph import capture
 from fulldexart.priors.models.model import MoGHead
 from fulldexart.priors.models.state import BLOCK_DIMS, BLOCK_NAMES, MAX_DIM, WRIST_BLOCKS, Charts
 
@@ -270,7 +271,7 @@ class DecHiddenInc:
 
 
 class _KVState:
-    """Static buffers of the K / V-cached block decoder per (decoder, rows): X, q, c, the K / V caches, one CUDA graph per
+    """Static buffers of the K / V-cached block decoder per (decoder, rows): previous values, increments, conditioning, the K / V caches, one CUDA graph per
     block position."""
 
     def __init__(self, ar, M, dev, dtype):
@@ -279,8 +280,9 @@ class _KVState:
         H = ar.dec.layers[0].self_attn.num_heads
         L = len(ar.dec.layers)
         self.H, self.dh, self.W, self.nm = H, W // H, W, nm
-        self.X = torch.zeros(M, nm, W, device=dev, dtype=dtype)
-        self.q = torch.zeros(M, nm, W, device=dev, dtype=dtype)
+        self.order = ar._order_host[1]
+        self.prev = torch.empty(M, nm, MAX_DIM, device=dev, dtype=dtype)
+        self.values = torch.empty_like(self.prev)
         self.c = torch.zeros(M, W, device=dev, dtype=dtype)
         self.K = [torch.zeros(M, H, nm, self.dh, device=dev, dtype=dtype) for _ in range(L)]
         self.V = [torch.zeros(M, H, nm, self.dh, device=dev, dtype=dtype) for _ in range(L)]
@@ -289,7 +291,17 @@ class _KVState:
 
     def compute(self, t):
         ar, M, H, dh = self.ar, self.M, self.H, self.dh
-        x = self.X[:, t] + self.q[:, t] + self.c
+        # Capture the current query and the preceding block's embedding in
+        # the position graph. Only the sampled values change between replays.
+        j = self.order[t]
+        query = ar.qprev[j](self.prev[:, j, :ar.dims[j]]) + ar.query_emb[j]
+        token = self.c
+        if t:
+            i = self.order[t - 1]
+            dim = ar.dims[i]
+            pair = torch.cat([self.values[:, i, :dim], self.prev[:, i, :dim]], -1)
+            token = ar.inp[i](pair) + ar.block_emb[i]
+        x = token + query + self.c
         for l, lay in enumerate(ar.dec.layers):
             sa = lay.self_attn
             y = lay.norm1(x)
@@ -314,7 +326,7 @@ class _KVState:
                     self.out.copy_(self.compute(t))
                 torch.cuda.current_stream().wait_stream(side)
                 g = torch.cuda.CUDAGraph()
-                with torch.cuda.graph(g, pool=_kv_pool()):
+                with capture(g, _kv_pool()):
                     self.out.copy_(self.compute(t))
             except RuntimeError as exc:                     # (as fastgraph.Graphed: eager for this position)
                 print(f"[kv decoder] position {t}: capture failed, eager ({str(exc).splitlines()[0][:120]})", flush=True)
@@ -337,7 +349,7 @@ def _kv_pool():
     global _KV_POOL
     if _KV_POOL is None:
         pool, keep = torch.cuda.graph_pool_handle(), torch.cuda.CUDAGraph()
-        with torch.cuda.graph(keep, pool=pool):
+        with capture(keep, pool):
             torch.zeros(1, device="cuda")
         _KV_POOL = (pool, keep)
     return _KV_POOL[0]
@@ -353,20 +365,64 @@ class DecHiddenKV(DecHiddenInc):
         if oh is None or oh[0] is not order:
             oh = ar.__dict__["_order_host"] = (order, [int(j) for j in order])
         self.ordl = oh[1]
-        dims = ar.dims
         M = cond.shape[0]
-        S = ar.__dict__.setdefault("_kv_states", {}).get(M)
-        if S is None:
-            S = ar.__dict__["_kv_states"][M] = _KVState(ar, M, cond.device, cond.dtype)
-        self.S = S
-        self.c = ar.dec_cond(cond)
-        S.c.copy_(self.c)
-        S.X[:, 0] = self.c
-        S.q.copy_(torch.stack([ar.qprev[j](prev[:, j, :dims[j]]) for j in self.ordl], 1) + ar.query_emb[order][None])
+        states = ar.__dict__.setdefault("_kv_states", {})
+        key = (M, cond.device, cond.dtype, tuple(self.ordl))
+        if key not in states:
+            states[key] = _KVState(ar, M, cond.device, cond.dtype)
+        self.S = states[key]
+        self.S.c.copy_(ar.dec_cond(cond))
+        self.S.prev.copy_(prev)
 
     def update(self, t, d):
         if t < self.ar.nm - 1:
-            self.S.X[:, t + 1] = self._emb(t, d)
+            j = self.ordl[t]
+            self.S.values[:, j].copy_(d[:, j])
+
+    def draw_free(self, start, end, temperature):
+        """Decode an uninterrupted run directly into the KV state's value buffer."""
+        from fulldexart.priors.models import fastsample
+        from fulldexart.priors.models.fastgraph import Graphed
+
+        state = self.S
+        heads = [self.ar.heads[j] for j in self.ordl[start:end]]
+        validate = bool(torch.distributions.Distribution._validate_args)
+        key = (start, end, tuple((h.t0, h.logit_T) for h in heads), validate)
+        cache = state.__dict__.setdefault("free_draws", {})
+        if key not in cache:
+            def sample(temp, code):
+                # Causal attention reads only the previous positions. Warmups
+                # can overwrite these same slots without affecting the prefix.
+                for t, head in enumerate(heads, start):
+                    value, code = head._draw_cuda(state.compute(t), temp, code, validate)
+                    state.values[:, state.order[t], :head.d] = value
+                return code
+            cache[key] = Graphed(sample, "decoder free blocks", uses_rng=True)
+        code = fastsample._code(temperature.device)
+        code.copy_(cache[key](temperature, code))
+
+    def draw(self, t, temperature):
+        """Replay attention and its unconditional mixture draw in one launch."""
+        from fulldexart.priors.models import fastsample
+        from fulldexart.priors.models.fastgraph import Graphed
+
+        state = self.S
+        head = self.ar.heads[self.ordl[t]]
+        validate = bool(torch.distributions.Distribution._validate_args)
+        key = (t, head.t0, head.logit_T, validate)
+        cache = state.__dict__.setdefault('draws', {})
+        if key not in cache:
+            def sample(temp, code):
+                # Each invocation writes only position t in the attention
+                # cache, leaving the prefix intact during capture warmups.
+                hidden = state.compute(t)
+                value, status = head._draw_cuda(hidden, temp, code, validate)
+                return hidden, value, status
+            cache[key] = Graphed(sample, 'decoder mixture', uses_rng=True)
+        code = fastsample._code(temperature.device)
+        hidden, value, status = cache[key](temperature, code)
+        code.copy_(status)
+        return hidden, value
 
     def at(self, t):
         return self.S.step(t).clone()

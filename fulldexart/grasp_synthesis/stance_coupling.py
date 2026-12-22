@@ -21,6 +21,7 @@ import copy
 import hashlib
 import json
 import time
+from functools import lru_cache, partial
 from pathlib import Path
 
 import numpy as np
@@ -138,6 +139,10 @@ class RingStances:
         self.hc.model.to(self.hdev)
         self.ctx_d = self.hc.ctx.to(self.hdev)
         self.RR = self.RR.to(self.hdev)
+        from fulldexart.priors.models.fastgraph import Graphed
+
+        self._scores = {side: Graphed(partial(self.hc.model.score, side=side, planted=True),
+                                      'placement wrist ' + side) for side in ('left', 'right')}
         self._best = {}
         self.stats = dict(calls=0, stance_s=0., excess_s=0., best_evals=0)      # where the scorer's time goes (logging)
 
@@ -213,15 +218,15 @@ class RingStances:
                 first[k] = i
         unseen = list(first.values())
         if unseen:
-            lists = self.area_tree.query_ball_point(roots[unseen][:, [0, 2]], self.body_r)
-            owner = np.concatenate([np.full(len(l), j, np.int64) for j, l in enumerate(lists)]) if len(unseen) else np.zeros(0, np.int64)
-            idx = np.concatenate([np.asarray(l, np.int64) for l in lists]) if len(unseen) else np.zeros(0, np.int64)
+            lists = self.area_tree.query_ball_point(roots[unseen][:, [0, 2]], self.body_r, return_sorted=False)
+            owner = np.repeat(np.arange(len(unseen)), [len(l) for l in lists])
+            idx = np.concatenate([np.asarray(l, np.int64) for l in lists])
             counts = np.zeros(len(unseen))
             if len(idx):
                 q = self.area_pts[idx]
                 r = roots[unseen][owner]
-                y = yaws[unseen][owner]
-                c, s_ = np.cos(y), np.sin(y)
+                y = yaws[unseen]
+                c, s_ = np.cos(y)[owner], np.sin(y)[owner]
                 d = q - r
                 x, z = c * d[:, 0] - s_ * d[:, 2], s_ * d[:, 0] + c * d[:, 2]
                 h = q[:, 1] - self.floor
@@ -241,18 +246,19 @@ class RingStances:
         """Per segment A[i] -> B[i] sampled every 2 cm: clear of `tree` by `gap` except within `near` of B[i]; one tree query."""
         A, B = np.asarray(A, float), np.asarray(B, float)
         n = np.maximum(2, (np.linalg.norm(B - A, axis=1) / 0.02).astype(int))
-        pts, owner = [], []
-        for i in range(len(A)):
-            seg = A[i][None] + np.linspace(0., 1., n[i])[:, None] * (B[i] - A[i])[None]
-            seg = seg[np.linalg.norm(seg - B[i], axis=1) > near]
-            pts.append(seg)
-            owner.append(np.full(len(seg), i))
-        out = np.ones(len(A), bool)
-        if sum(len(x) for x in pts):
-            bad = np.zeros(len(A), bool)
-            np.logical_or.at(bad, np.concatenate(owner), tree.query(np.concatenate(pts))[0] <= gap)
-            out = ~bad
-        return out
+        if not len(A):
+            return np.ones(0, bool)
+        # Construct the same inclusive linspaces for every segment at once.
+        owner = np.repeat(np.arange(len(n)), n)
+        step = np.arange(len(owner)) - np.repeat(n.cumsum() - n, n)
+        t = step * (1. / (n[owner] - 1))
+        t[step == n[owner] - 1] = 1.
+        pts = A[owner] + t[:, None] * (B - A)[owner]
+        keep = np.linalg.norm(pts - B[owner], axis=1) > near
+        # cKDTree's distance bound is exclusive. Include exact gap ties.
+        dist = tree.query(pts[keep], distance_upper_bound=np.nextafter(gap, np.inf))[0]
+        bad = owner[keep][dist <= gap]
+        return np.bincount(bad, minlength=len(A)) == 0
 
     def clear(self, roots, wrist, pivot):
         pelvis = roots + self.j0
@@ -332,8 +338,8 @@ class RingStances:
             Pb = torch.cat([P] + [P[i:i + 1].expand(n, -1) for i in need])
             Rb = torch.cat([Rm] + [self.RR for _ in need])
             B = len(Pb)
-            cb = self.hc.model.score(Pb, Rb, torch.tensor(np.asarray(xy, np.float32)[None], device=dev).expand(B, -1),
-                                     torch.full((B,), float(head), device=dev), self.ctx_d.expand(B, -1), side=side, planted=True)
+            cb = self._scores[side](Pb, Rb, torch.tensor(np.asarray(xy, np.float32)[None], device=dev).expand(B, -1),
+                                     torch.full((B,), float(head), device=dev), self.ctx_d.expand(B, -1))
             cb = cb.float().cpu().numpy()
         for j, i in enumerate(need):
             self._best[keys[i]] = float(cb[m + j * n:m + (j + 1) * n].min())
@@ -376,28 +382,29 @@ class RingStances:
                                 yaw=round(st['yaw'], 4)))
 
 
+@lru_cache(maxsize=2)
+def _surface_draws(device, capacity):
+    """All sample counts consume prefixes of the same seed-0 stream."""
+    return torch.as_tensor(np.random.default_rng(0).random(3 * capacity), device=device)
+
+
 def _sample_surface_gpu(mesh, count, device):
-    """trimesh.sample.sample_surface(mesh, count, seed=0) with the same arithmetic on the GPU: the same seed-0 random stream
-    (drawn once per count), the same float64 operations, none fused -> the same samples."""
-    if count not in _RAND:
-        rng = np.random.default_rng(0)
-        r1 = rng.random(count)
-        r2 = rng.random((count, 2, 1))
-        test = r2.sum(axis=1).reshape(-1) > 1.0
-        r2[test] -= 1.0
-        r2 = np.abs(r2)
-        _RAND[count] = (r1, r2)
-    r1, r2 = (torch.as_tensor(x, device=device) for x in _RAND[count])
+    """Match trimesh.sample.sample_surface(mesh, count, seed=0) in float64."""
     V = torch.as_tensor(np.asarray(mesh.vertices, float), device=device)
+    draws = _surface_draws(V.device, max(count, 600000))
+    r1 = draws[:count]
+    r2 = draws[count:3 * count].reshape(count, 2, 1)
+    r2 = torch.where(r2.sum(dim=1, keepdim=True) > 1., 1. - r2, r2)
     F = torch.as_tensor(np.asarray(mesh.faces, np.int64), device=device)
     wc = torch.as_tensor(np.cumsum(mesh.area_faces), device=device)
     fi = torch.searchsorted(wc, r1 * wc[-1])
     o = V[F[:, 0]]
     vec = V[F[:, 1:]] - o[:, None, :]
-    return ((vec[fi] * r2).sum(dim=1) + o[fi]).cpu().numpy()
+    return (vec[fi] * r2).sum(dim=1) + o[fi]
 
 
-_RAND = {}
+def _surface_count(mesh, spacing=0.0004):
+    return int(np.clip(mesh.area / spacing ** 2, 5000, 600000))
 
 
 def surface_tree(mesh, device, spacing=0.0004):
@@ -406,9 +413,9 @@ def surface_tree(mesh, device, spacing=0.0004):
     device (_sample_surface_gpu), from trimesh otherwise."""
     import trimesh
     from scipy.spatial import cKDTree
-    n = int(np.clip(mesh.area / spacing ** 2, 5000, 600000))
+    n = _surface_count(mesh, spacing)
     if str(device).startswith('cuda'):
-        P = _sample_surface_gpu(mesh, n, device)
+        P = _sample_surface_gpu(mesh, n, device).cpu().numpy()
     else:
         P, _ = trimesh.sample.sample_surface(mesh, n, seed=0)
     return cKDTree(np.concatenate([P, mesh.vertices]), balanced_tree=False, compact_nodes=False, leafsize=32)
@@ -417,42 +424,43 @@ def surface_tree(mesh, device, spacing=0.0004):
 def clip_to_box(V, F, lo, hi):
     """validation_collision.clip_to_box vectorised over faces: the same Sutherland-Hodgman clip against the box's six planes, the
     same float64 operations per edge, the same output order."""
-    MAXV = 12
     V = np.asarray(V, float)
     F = np.asarray(F, np.int64)
     T0 = V[F]
-    inside = np.all((T0.min(1) >= lo) & (T0.max(1) <= hi), axis=1)
+    lower, upper = T0.min(1), T0.max(1)
+    inside = np.all((lower >= lo) & (upper <= hi), axis=1)
     whole = T0[inside]
-    C = T0[~inside]
+    C = T0[~inside & np.all((upper >= lo) & (lower <= hi), axis=1)]
     m = len(C)
     T = whole
     if m:
-        poly = np.zeros((m, MAXV, 3))
-        poly[:, :3] = C
+        poly = C
         cnt = np.full(m, 3, np.int64)
-        ar = np.arange(MAXV)
         for ax in range(3):
             for sgn, lim in ((1., lo[ax]), (-1., hi[ax])):
-                live = cnt > 0
-                if not live.any():
+                valid = np.arange(poly.shape[1]) < cnt[:, None]
+                da = sgn * (poly[..., ax] - lim)
+                keep = valid & (da >= 0)
+                if np.array_equal(valid, keep):
+                    continue
+                # Only intersect edges that cross the plane. Scatter retained
+                # endpoints and crossings in their original traversal order.
+                nxt = (np.arange(poly.shape[1]) + 1) % np.maximum(cnt, 1)[:, None]
+                cross = valid & (keep != keep[np.arange(m)[:, None], nxt])
+                offsets = (keep.astype(int) + cross).cumsum(1)
+                cnt = offsets[:, -1]
+                width = cnt.max()
+                if not width:
                     break
-                nxt = (ar[None, :] + 1) % np.maximum(cnt, 1)[:, None]
-                a = poly
-                b = np.take_along_axis(poly, nxt[..., None].repeat(3, axis=2), axis=1)
-                da = sgn * (a[..., ax] - lim)
-                db = sgn * (b[..., ax] - lim)
-                valid = ar[None, :] < cnt[:, None]
-                keep_a = valid & (da >= 0)
-                cross = valid & ((da >= 0) != (db >= 0))
-                with np.errstate(divide='ignore', invalid='ignore'):
-                    x = a + (b - a) * (da / (da - db))[..., None]
-                cand = np.stack([a, x], axis=2).reshape(m, 2 * MAXV, 3)
-                mask = np.stack([keep_a, cross], axis=2).reshape(m, 2 * MAXV)
-                order = np.argsort(~mask, axis=1, kind='stable')
-                newcnt = mask.sum(1)
-                newpoly = np.take_along_axis(cand, order[..., None].repeat(3, axis=2), axis=1)[:, :MAXV]
-                poly = np.where(live[:, None, None], newpoly, poly)
-                cnt = np.where(live, newcnt, cnt)
+                clipped = np.zeros((m, width, 3))
+                r, k = np.nonzero(keep)
+                clipped[r, offsets[r, k] - 1 - cross[r, k]] = poly[r, k]
+                r, k = np.nonzero(cross)
+                l = nxt[r, k]
+                a, b = poly[r, k], poly[r, l]
+                ratio = da[r, k] / (da[r, k] - da[r, l])
+                clipped[r, offsets[r, k] - 1] = a + (b - a) * ratio[:, None]
+                poly = clipped
         nf = np.maximum(cnt - 2, 0)
         if nf.sum():
             rows = np.repeat(np.arange(m), nf)
@@ -492,6 +500,37 @@ def measure(hand_V, hand_F, obj_V, obj_F, part=None, spacing=0.0008, part_tol=0.
 _MEASURED = {}
 
 
+def _max_depth(tree, points):
+    """Exact maximum distance to the sampled hand, in mm."""
+    if len(points) < 512:
+        return float(tree.query(points)[0].max()) * 1000
+    # Any returned sample gives an upper bound on the true nearest distance.
+    # Resolve the largest bounds first, stopping only when no remaining
+    # point can increase the maximum. Approximate distances never enter scores.
+    upper = tree.query(points, eps=9.)[0]
+    order = np.argsort(-upper)
+    best = 0.
+    for i in range(0, len(order), 32):
+        if upper[order[i]] <= best:
+            break
+        best = max(best, float(tree.query(points[order[i:i + 32]])[0].max()))
+    return best * 1000
+
+
+def _hand_depths(hand, points, is_part, device):
+    groups = (points[is_part], points[~is_part])
+    if str(device).startswith('cuda'):
+        from fulldexart.grasp_synthesis.hand_depth import maximum_depths
+        n = _surface_count(hand)
+        samples = _sample_surface_gpu(hand, n, device)
+        vertices = torch.as_tensor(np.asarray(hand.vertices), dtype=samples.dtype, device=device)
+        depths = maximum_depths(torch.cat([samples, vertices]), groups)
+        if depths is not None:
+            return depths
+    tree = surface_tree(hand, device)
+    return [_max_depth(tree, p) if len(p) else 0. for p in groups]
+
+
 def _measure(hand_V, hand_F, obj_V, obj_F, part, spacing, part_tol, device, part_tree):
     import trimesh
     from fulldexart.grasp_synthesis import validation_collision as BC
@@ -511,29 +550,34 @@ def _measure(hand_V, hand_F, obj_V, obj_F, part, spacing, part_tol, device, part
     obj = trimesh.Trimesh(Vd, Fd, process=False)
     area = float(obj.area)
     n = int(np.clip(area / spacing ** 2, 2000, 400000))
-    S, fi = trimesh.sample.sample_surface(obj, n, seed=0)
+    if str(device).startswith('cuda'):
+        S = _sample_surface_gpu(obj, n, device).cpu().numpy()
+    else:
+        S, _ = trimesh.sample.sample_surface(obj, n, seed=0)
     S = np.concatenate([S, obj.vertices[np.unique(Fd)]])
     S = S[np.all((S >= lo) & (S <= hi), axis=1)]
     Vc, Fc = BC.cap_hand(hand_V, hand_F)
-    is_part = None
-    if grp is not None:
-        is_part = BC._on_group(grp, S, part_tol)
-    elif part is not None and part_tree is None:
+    if grp is None and part is not None and part_tree is None:
         part_tree = surface_tree(part, device)
-    if grp is None and part_tree is not None and len(S):
-        is_part = part_tree.query(S, distance_upper_bound=part_tol * 1.01)[0] <= part_tol
     if len(S):
         w = gwn(S, Vc, Fc, device=device)
         ins = w > 0.5
         if ins.any():
             hand = trimesh.Trimesh(Vc, Fc, process=False)
-            depth = surface_tree(hand, device).query(S[ins])[0] * 1000
-            ip = is_part[ins] if is_part is not None else np.zeros(int(ins.sum()), bool)
+            inside = S[ins]
+            # Only penetrating points contribute to either depth or count.
+            if grp is not None:
+                ip = BC._on_group(grp, inside, part_tol)
+            elif part_tree is not None:
+                ip = part_tree.query(inside, distance_upper_bound=part_tol * 1.01)[0] <= part_tol
+            else:
+                ip = np.zeros(len(inside), bool)
+            part_depth, other_depth = _hand_depths(hand, inside, ip, device)
             if ip.any():
-                out.update(in_part_mm=round(float(depth[ip].max()), 2), in_part_n=int(ip.sum()))
+                out.update(in_part_mm=round(part_depth, 2), in_part_n=int(ip.sum()))
             if (~ip).any():
-                out.update(in_other_mm=round(float(depth[~ip].max()), 2), in_other_n=int((~ip).sum()))
-            out['inside_points'] = S[ins]
+                out.update(in_other_mm=round(other_depth, 2), in_other_n=int((~ip).sum()))
+            out['inside_points'] = inside
             out['inside_is_part'] = ip
     E = np.unique(np.sort(np.concatenate([hand_F[:, [0, 1]], hand_F[:, [1, 2]], hand_F[:, [2, 0]]]), axis=1), axis=0)
     a, b = hand_V[E[:, 0]], hand_V[E[:, 1]]

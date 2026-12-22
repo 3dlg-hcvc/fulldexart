@@ -22,6 +22,7 @@ import torch.nn as nn
 from scipy.spatial import cKDTree
 
 from fulldexart import paths
+from fulldexart.hand_simulation.deformable_hand.edge_features import pack, segments, add_and_sum
 
 TEST_EVERY = 10                   # contacts whose id is a multiple of this are held out
 P_SPIKE = 5000.0                  # kPa: a nodal pressure above this is a broken state
@@ -233,13 +234,20 @@ class GNN(nn.Module):
         self.node = nn.ModuleList([mlp(2 * hidden, hidden, hidden, depth=2) for _ in range(layers)])
         self.dec = mlp(hidden, hidden, 10, ln=False)
 
-    def forward(self, x, ei, ef):
+    def forward(self, x, ei, ef, *, sorted_edges=False):
         h = self.enc_n(x)
         e = self.enc_e(ef)
         dst, src = ei[0], ei[1]
+        # Only the inference graph builders guarantee ordered destination IDs.
+        starts = segments(e, dst, len(h)) if sorted_edges and not self.training else None
         for fe, fn in zip(self.edge, self.node):
-            e = e + fe(torch.cat([e, h[dst], h[src]], 1))
-            agg = torch.zeros(h.shape, dtype=torch.float32, device=h.device).index_add_(0, dst, e.float())
+            if starts is None:
+                e = e + fe(torch.cat([e, h[dst], h[src]], 1))
+                agg = torch.zeros(h.shape, dtype=torch.float32, device=h.device).index_add_(0, dst, e.float())
+            else:
+                update = fe(pack(e, h, dst, src))
+                e, agg = add_and_sum(e, update, starts, dst, h)
+                del update
             h = h + fn(torch.cat([h, agg.to(h.dtype)], 1))
         return self.dec(h)
 

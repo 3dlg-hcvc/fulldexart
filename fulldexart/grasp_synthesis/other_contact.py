@@ -30,7 +30,7 @@ PART_TOL = 3e-4          # a whole-object face lies on the grasped part when all
 
 def _scene(V, F, c):
     import open3d as o3d
-    s = o3d.t.geometry.RaycastingScene()
+    s = o3d.t.geometry.RaycastingScene(nthreads=torch.get_num_threads())
     s.add_triangles(o3d.core.Tensor((np.asarray(V, float) - c).astype(np.float32)), o3d.core.Tensor(np.asarray(F).astype(np.uint32)))
     return s
 
@@ -41,26 +41,29 @@ class OtherField:
         self.scene = _scene(V, F, self.c)
         self.whole, self.device = whole, device
         self.PV, self.PF = np.asarray(part.vertices, float), np.asarray(part.faces, np.int64)
+        self.triangles = torch.as_tensor(self.PV[self.PF], device=device, dtype=torch.float32)
         self.part_scene = _scene(self.PV, self.PF, self.c)
         # the whole field's resolution where the hand is: its refined box's pitch (1.5 mm), else the coarse pitch
         self.blur = float((getattr(whole, 'info', None) or {}).get('refined_pitch_m') or 0.004)
 
     def signed_distance(self, P):
         import open3d as o3d
-        from fulldexart.grasp_synthesis.placement import part_winding
+        from fulldexart.grasp_synthesis.winding import inside
         Pt = P if torch.is_tensor(P) else torch.as_tensor(np.asarray(P), dtype=torch.float32, device=self.device)
         X = Pt.detach().reshape(-1, 3).cpu().numpy().astype(float)
-        d = self.scene.compute_distance(o3d.core.Tensor((X - self.c).astype(np.float32))).numpy().astype(float)
+        d = self.scene.compute_distance(o3d.core.Tensor((X - self.c).astype(np.float32)), nthreads=torch.get_num_threads()).numpy().astype(float)
         with torch.no_grad():
             w = self.whole.signed_distance(Pt.detach().reshape(-1, 3).to(self.device)).reshape(-1).cpu().numpy().astype(float)
         out = d.copy()
         idx = np.flatnonzero(w < 0)
         if len(idx):
-            dp = self.part_scene.compute_distance(o3d.core.Tensor((X[idx] - self.c).astype(np.float32))).numpy().astype(float)
+            dp = self.part_scene.compute_distance(o3d.core.Tensor((X[idx] - self.c).astype(np.float32)), nthreads=torch.get_num_threads()).numpy().astype(float)
             keep = (d[idx] <= dp) | (w[idx] < -self.blur)
             if keep.any():
                 k = np.flatnonzero(keep)
-                in_part = np.asarray(part_winding(X[idx[k]], self.PV, self.PF, self.device) > 0.5, bool).reshape(-1)
+                points = torch.as_tensor(X[idx[k]], device=self.device, dtype=torch.float32)
+                chunk = max(64, 20_000_000 // max(len(self.PF), 1))
+                in_part = inside(points, self.triangles, chunk, unsigned=True).cpu().numpy()
                 k = k[~in_part]
                 out[idx[k]] = -np.minimum(d[idx[k]], dp[k])
         return torch.as_tensor(out, dtype=torch.float32, device=Pt.device)
@@ -74,12 +77,12 @@ class OtherContact(NonTargetContact):
         self.margin = policy(episode)
         V = np.asarray(whole.vertices, float); F = np.asarray(whole.faces, np.int64)
         c = np.asarray(part.vertices, float).mean(0)
-        scene = o3d.t.geometry.RaycastingScene()
+        scene = o3d.t.geometry.RaycastingScene(nthreads=torch.get_num_threads())
         scene.add_triangles(o3d.core.Tensor((np.asarray(part.vertices, float) - c).astype(np.float32)),
                             o3d.core.Tensor(np.asarray(part.faces).astype(np.uint32)))
         tri = V[F]                                       # each face's vertices, centroid and edge midpoints
         probes = np.concatenate([tri, tri.mean(1, keepdims=True), 0.5 * (tri + tri[:, [1, 2, 0]])], 1)
-        dv = scene.compute_distance(o3d.core.Tensor((probes.reshape(-1, 3) - c).astype(np.float32))).numpy().reshape(len(F), -1)
+        dv = scene.compute_distance(o3d.core.Tensor((probes.reshape(-1, 3) - c).astype(np.float32)), nthreads=torch.get_num_threads()).numpy().reshape(len(F), -1)
         on_part = (dv <= PART_TOL).all(1)
         self.removed_faces = int(on_part.sum())
         self.field = OtherField(V, F[~on_part], whole, part, device) if (~on_part).any() else None

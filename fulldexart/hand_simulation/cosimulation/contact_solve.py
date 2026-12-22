@@ -151,7 +151,7 @@ def solve_offset(
             go_, tr_ = offset_root(go_b, tr_b, d_, is_r, J0)
             P.append(dict(global_orient=go_, hand_pose=hp, transl=tr_))
         W = np.zeros((7, 6))
-        if tk.freeze(P[0], part_pose=part, halo_mm=8.0):
+        if tk.freeze(P[0], part_pose=part, halo_mm=8.0, halo_only=True):
             evs = tk.evaluate_batch(P, part_pose=part, graph='own', node=False, extras=False)
             W = np.array([np.r_[ev['force'], ev['torque']] if ev is not None else np.zeros(6) for ev in evs])
         Fa, Ta = arm.wrench(delta)
@@ -479,7 +479,8 @@ def solve_theta(
             )
         off = np.abs(thetas - theta_ref)
         drv = np.zeros(len(thetas))
-        if tk.freeze(poses[int(np.argmin(off))], part_pose=(Rp, tp), halo_mm=5.0 + 1000.0 * max(lever_m, 0.005) * off.max()):
+        halo = 5.0 + 1000.0 * max(lever_m, 0.005) * off.max()
+        if tk.freeze(poses[int(np.argmin(off))], part_pose=(Rp, tp), halo_mm=halo, halo_only=True):
             evs = tk.evaluate_batch(poses, part_pose=(Rp, tp), graph='own', node=True, extras=False)
             drv = np.array([joint.drive(tk, ev)['drive_total'] if ev is not None else 0.0 for ev in evs])
         return (drv - np.array([need(th) for th in thetas]), drv)

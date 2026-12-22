@@ -19,6 +19,7 @@ import torch
 import trimesh
 
 from fulldexart.scene import joint_grasp_optimizer as J
+from fulldexart.scene.native_smplx_hand import placement_forward
 from fulldexart.grasp_synthesis.grasp_taxonomy import hand_regions as HR
 from fulldexart.grasp_synthesis.grasp_taxonomy import primitive_grounding as PG  # noqa: F401  (the placement's hand transform)
 from fulldexart.grasp_synthesis import opposition_audit as OA
@@ -70,7 +71,7 @@ def hand_opposition(src, device):
     """(V, faces, cA, cB, wrist) of the seeded hand: the centroids of the painted contacts pooled per member VF of the
     first annotated opposition, from the annotation's own opposition builder."""
     with torch.no_grad():
-        V, Jn = J.K.mano_forward(src['hand'], device)
+        V, Jn = placement_forward(src['hand'], device)
     faces = J.K.mano_faces(src['hand'], device)
     g = src['grasp']
     rh = bool(src['hand']['is_rhand'])
@@ -141,7 +142,7 @@ def regrip_source(episode_dir, grasp, side, src, contact, axis, device, cache, t
 
 def evaluate(src, params, part, exclusion, device):
     with torch.no_grad():
-        V, _ = J.K.mano_forward(params, device)
+        V, _ = placement_forward(params, device)
     V = V.cpu().numpy().astype(np.float64)
     F = np.asarray(J.K.mano_faces(params, device))
     pen = src['whole_collision'].penetration(torch.tensor(V, dtype=torch.float32, device=device), 0.).cpu().numpy() * 1000
