@@ -22,10 +22,6 @@ hssd_scenes: ""                  # [FULLDEXART_HSSD_SCENES]  HSSD scene files: t
 artiverse: ""                    # [FULLDEXART_ARTIVERSE]  Artiverse data folder (meshes_processed/)
 hssd_sstk: ""                    # [FULLDEXART_HSSD_SSTK]  HSSD scene states (<scene id>.scenestate.json)
 
-# Superquadric decomposition of object parts (external; see README.md)
-superflex: ""                    # [FULLDEXART_SUPERFLEX]  SuperFlex repository checkout (its CUDA extension built)
-superflex_checkpoint: ""         # [FULLDEXART_SUPERFLEX_CHECKPOINT]  SuperFlex checkpoint folder (config.yaml, ckpt.pt)
-
 # Data shipped with this repository
 grasp_templates: data/grasp_templates
 interaction_schemas: data/interaction_schemas
@@ -33,9 +29,6 @@ annotations: data/annotations    # [FULLDEXART_ANNOTATIONS]  annotated keyframes
 artiverse_split: data/artiverse/split.json
 part_mass_bands: data/part_mass
 motion_corpus_split: data/motion_corpus/splits.parquet
-
-# Released separately
-primitive_library: ""            # [FULLDEXART_PRIMITIVE_LIBRARY]  superquadric decompositions of the objects' parts (inputs/<model>/, runs/<model>/)
 
 # Evaluation
 parahome: ""                     # [FULLDEXART_PARAHOME]   ParaHome dataset

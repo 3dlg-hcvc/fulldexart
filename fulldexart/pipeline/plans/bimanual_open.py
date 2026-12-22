@@ -20,7 +20,7 @@ each stroke, and the windows are composed into the final motion.
 import json
 from pathlib import Path
 
-from . import (bottle_compose, bottle_episode_stages, bottle_grasps, bottle_hands, bottle_sim, bottle_spec, circle_wrap, region_sq_fitting,
+from . import (bottle_compose, bottle_episode_stages, bottle_grasps, bottle_hands, bottle_sim, bottle_spec, circle_wrap,
                step_options)
 
 NAME = 'bimanual_open'
@@ -119,11 +119,6 @@ def _run(ctx, cctx, node, record):
     hold_side, close_side = node['holding_hand'], node['closure_hand']
     checks = record['checks']
     work = pick / 'stage3' / NAME
-    # the holding wrap is seeded from the bottle body's superquadrics
-    sc = json.loads((pick / 'scenario.json').read_text(encoding='utf-8'))
-    missing = region_sq_fitting.missing_decomposition(sc['object_class'], sc['asset_source'], sc['model_id'], int(sc['actuated_pid']))
-    if missing:
-        raise Failed('wrap', missing)
     for E in (pick, close):
         bottle_episode_stages.prepare(E, ctx.device, ctx.cfg.runtime.at_once)
     cap_rounds = closure_fit(cctx, close_side)

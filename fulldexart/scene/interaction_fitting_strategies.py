@@ -4,7 +4,7 @@ The node names one policy, or one method per value of the label wired to it (`ro
   default               the grasp is optimized from its placement on the part
   region_aligned_lever  the placement is first turned along the stem or paddle of a faucet handle
   reject                the object is refused
-  part_sq               (policy) the placement is first aligned to a superquadric fitted to the whole part; with
+  part_aligned          (policy) the placement is first turned along the principal axes of the whole part; with
                         non_target_clearance_mm, the preferred clearance from the other parts"""
 
 import math
@@ -14,15 +14,15 @@ LEVER_LABELS = ("round_stem_lever", "flat_paddle_lever")
 
 
 def validate_policy(node):
-    """Raise ValueError unless the node names part_sq or a method per label."""
-    if node.get("policy") == "part_sq":
+    """Raise ValueError unless the node names part_aligned or a method per label."""
+    if node.get("policy") == "part_aligned":
         margin = node.get("non_target_clearance_mm", 1.0)
         if not isinstance(margin, (int, float)) or not math.isfinite(margin) or margin <= 0:
             raise ValueError("the clearance from other parts is positive")
         return
     routes = node.get("routes")
     if not isinstance(routes, dict) or not routes or any(v not in METHODS for v in routes.values()):
-        raise ValueError(f"a grasp optimization has the policy part_sq or routes to {', '.join(METHODS)}")
+        raise ValueError(f"a grasp optimization has the policy part_aligned or routes to {', '.join(METHODS)}")
     if node.get("fallback", "reject") not in ("default", "reject") or routes.get("unknown", "reject") != "reject":
         raise ValueError("the fallback is default or reject; an unknown label is rejected")
 
@@ -41,10 +41,10 @@ def _method(node, classifier, label, strict):
 def action_policy(node, action, classifier, results, strict):
     """The policy record of an action from its grasp_optimization node and the label that node reads: dict(policy, provider, target,
     joint, label, pending); `pending` while the label is not known. None when no label is wired to its routes."""
-    if node.get("policy") == "part_sq":
+    if node.get("policy") == "part_aligned":
         if not node.get("target") or node["target"] != action.get("target"):
             raise ValueError(f"{node['id']}: its target is not the action's")
-        record = dict(policy="part_sq", provider=node["id"], target=node["target"], pending=False)
+        record = dict(policy="part_aligned", provider=node["id"], target=node["target"], pending=False)
         if "non_target_clearance_mm" in node:
             record["non_target_clearance_mm"] = float(node["non_target_clearance_mm"])
         return record

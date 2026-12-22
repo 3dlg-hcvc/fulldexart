@@ -222,7 +222,7 @@ def fitting_source(episode, candidate_id, output, device, *, hand_side, regrip=N
 
     `regrip`: dict(contact, axis, thickness): first re-grip the template for a part of this thickness along this axis at this point
     (regrip). `output`: folder for the files of the schema's grasp optimization policy (interaction_fitting_strategies): the placement is
-    turned along a superquadric fitted to the part (part_sq) or to the lever of a faucet handle (region_aligned_lever).
+    turned along the principal axes of the whole part (part_aligned) or of the handle region of a faucet lever (region_aligned_lever).
 
     Returns dict(row, grasp, feature, hand, hand_side, primitive, scale, pins, contact, articulation_context, fit_vertices and fit_faces
     (the part near the primitive), collision_vertices and collision_faces (the part), part_repair, whole_collision, regrip)."""
@@ -246,19 +246,12 @@ def fitting_source(episode, candidate_id, output, device, *, hand_side, regrip=N
         if cacheable:
             placement_cache[key] = dict(source)
         return source
-    from fulldexart.pipeline.plans import region_sq_fitting as SQ
+    from fulldexart.pipeline.plans import region_alignment as RA
 
-    if policy == "part_sq":
-        folder = Path(output) / "part_sq_asset"
-        SQ.prepare_part_asset(
-            scenario["asset_source"], scenario["model_id"], int(source["row"]["feature_pid"]), folder, assets=assets
-        )
+    folder = Path(output) / "alignment"
+    if policy == "part_aligned":
+        RA.prepare_part_asset(scenario["asset_source"], scenario["model_id"], int(source["row"]["feature_pid"]), folder,
+                              category=scenario["object_class"], assets=assets)
     else:
-        folder = Path(output) / "region_sq_asset"
-        SQ.prepare_asset(scenario["asset_source"], scenario["model_id"], int(scenario["actuated_pid"]), folder, assets=assets)
-    source = SQ.apply_guide(episode, source, folder, device, lever=policy == "region_aligned_lever", axial_roll_deg=0.0)
-    return {
-        k: v
-        for (k, v) in source.items()
-        if k not in ("sq_registration", "proxy_fit_vertices", "proxy_fit_faces", "proxy_fit_weight")
-    }
+        RA.prepare_asset(scenario["asset_source"], scenario["model_id"], int(scenario["actuated_pid"]), folder, assets=assets)
+    return RA.align(episode, source, folder, device, lever=policy == "region_aligned_lever", axial_roll_deg=0.0)

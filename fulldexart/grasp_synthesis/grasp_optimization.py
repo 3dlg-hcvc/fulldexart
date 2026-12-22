@@ -107,7 +107,7 @@ def fit(source, episode, candidate_id, output, device, seat_anchor=None, bounds_
     from fulldexart.grasp_synthesis.nearest import detached_surface
     from smplx.lbs import batch_rodrigues
     from fulldexart.scene import joint_grasp_optimizer as J
-    from fulldexart.scene.superquadric_material import project_pins
+    from fulldexart.scene.surface_projection import project_pins
     from fulldexart.grasp_synthesis.opposition_contact_tracking import motion_velocity, select_pair
     from fulldexart.scene.native_smplx_hand import episode_context, bind_seed, fit_vertices
     from fulldexart.scene.hand_joint_bounds import HandJointBounds
@@ -510,7 +510,7 @@ def fit(source, episode, candidate_id, output, device, seat_anchor=None, bounds_
             anatomical = anatomy.report(hp.detach().cpu())
             m.update(finger_anatomy_valid=anatomical['valid'], finger_anatomy_max_violation_deg=anatomical['maximum_violation_deg'])
             states.append(dict(index=len(states), stage='direct_hand_update', step=step, metrics=m,
-                               explanation='Hand-only fitting to actual geometry; no primitive or SQ fitting.'))
+                               explanation='Hand-only fitting to actual geometry; no primitive fitting.'))
             vertices_trace.append(vn)
             poses.append(hp.cpu().numpy().copy())
             orients.append(go.cpu().numpy().copy())
@@ -586,7 +586,7 @@ def fit(source, episode, candidate_id, output, device, seat_anchor=None, bounds_
                   hand_side=source['hand_side'], orientation_deg=source.get('orientation_deg', 0), state_count=len(states), states=states,
                   trace_npz=str(path.resolve()), final_metrics=final, decision='physically_feasible' if feasible else 'inspect',
                   mold_rebuilds=[], runtime_seconds=time.perf_counter() - started, lever_constraint=source.get('lever_constraint'),
-                  optimizer=dict(fitting_mode='direct_matched', historical_source='ablate_continuous_superquadric.py/direct_matched',
+                  optimizer=dict(fitting_mode='direct_matched',
                                  opposition_count=len(opposition.groups) if opposition is not None else 0,
                                  steps=STEPS, steps_run=steps_run, max_steps=MAX_STEPS, plateau_window=PLATEAU_WINDOW, keep_best=True,
                                  contact_scope='pins', painted_contact_gate_mm=1.5, pad_gate='contact', primitive_optimization=False,

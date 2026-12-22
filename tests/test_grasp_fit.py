@@ -6,7 +6,7 @@ import torch
 import trimesh
 
 from fulldexart.grasp_synthesis import winding
-from fulldexart.scene.superquadric_material import oriented_projection, project_pins
+from fulldexart.scene.surface_projection import oriented_projection, project_pins
 
 
 class GraspFitTests(unittest.TestCase):

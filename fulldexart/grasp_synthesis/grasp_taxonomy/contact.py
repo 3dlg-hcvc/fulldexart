@@ -609,7 +609,7 @@ def solve_molded_proxy(base_params, prims, molded_proxy, eps=0.006,
         points = V0[ids].detach().cpu().numpy()
         closest, _, face_ids = trimesh.proximity.ProximityQuery(base_mesh).on_surface(points)
         if molded_proxy.get('preserve_contact_side', False):
-            from fulldexart.scene.superquadric_material import oriented_projection
+            from fulldexart.scene.surface_projection import oriented_projection
             closest, face_ids = oriented_projection(
                 base_mesh, points, hand_normals0[ids].detach().cpu().numpy())
         base_triangles = base_vertices[base_faces[face_ids]]

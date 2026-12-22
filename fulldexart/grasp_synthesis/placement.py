@@ -186,7 +186,7 @@ def adherence_mm(R, t, shift, ca, cb, a, b, sense):
 
 def oriented_facing(part, V, F, pins, reach=FACING_REACH_M):
     """The fraction of painted pins the grasp optimization can match nearby. It pairs a pin with the nearest point among the
-    part's faces that oppose the pin's normal (superquadric_material.oriented_projection) and fails only when none opposes
+    part's faces that oppose the pin's normal (surface_projection.oriented_projection) and fails only when none opposes
     it; a pad hovering over a thin fin's face whose closest point is on an edge still faces the part. A pin faces the part
     when it touches (< 2 mm) or its oriented match is within `reach`."""
     hand = trimesh.Trimesh(V, F, process=False)

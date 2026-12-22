@@ -71,7 +71,6 @@ python scripts/build_posture_data.py
 | HSSD scenes | furnished scenes (`hssd_scenes`), the labels of their models (`hssd`) and their rooms (`hssd_sstk`) | [hssd-scenes](https://huggingface.co/datasets/hssd/hssd-scenes), [hssd-hab](https://huggingface.co/datasets/hssd/hssd-hab), [hssd-sstk](https://huggingface.co/datasets/hssd/hssd-sstk) |
 | Artiverse objects | articulated objects | https://huggingface.co/datasets/3dlg-hcvc/artiverse |
 | manotorch | one file, the hand region of each MANO vertex (`assets/anchor/merged_vertex_assignment.txt`) | https://github.com/lixiny/manotorch |
-| SuperFlex (optional) | bottle interactions on further bottles: the superquadrics that seed the holding grasp (the released bottles come with the checkpoints) | https://github.com/GabrielTavernini/superflex |
 | ParaHome | evaluation, posture data | https://jlogkim.github.io/parahome/ |
 | SuperDex | simulation-based evaluation | https://github.com/facebookresearch/project_superdex |
 | AMASS, CIRCLE, GRAB, OMOMO, BONES-SEED | training the pose prior, motion prior and wrist comfort model; AMASS, CIRCLE and OMOMO also for the posture data | [AMASS](https://amass.is.tue.mpg.de), [CIRCLE](https://github.com/Stanford-TML/circle_dataset), [GRAB](https://grab.is.tue.mpg.de), [OMOMO](https://github.com/lijiaman/omomo_release), [BONES-SEED](https://huggingface.co/datasets/bones-studio/seed) |
@@ -84,7 +83,7 @@ The grasp templates store MANO pose parameters only; the hand meshes are rebuilt
 
 | Item | Link |
 |---|---|
-| Checkpoints: wrist comfort model, pose prior, motion prior, contact networks of the deformable hand; with the superquadric decompositions of the bottles of the released interactions | https://huggingface.co/datasets/3dlg-hcvc/fulldexart-checkpoints |
+| Checkpoints: wrist comfort model, pose prior, motion prior, contact networks of the deformable hand | https://huggingface.co/datasets/3dlg-hcvc/fulldexart-checkpoints |
 | FullDexArt-Synth, the synthetic interaction dataset | https://huggingface.co/datasets/3dlg-hcvc/fulldexart-synth |
 
 ## Usage

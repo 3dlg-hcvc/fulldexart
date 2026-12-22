@@ -234,10 +234,10 @@
           "label": "Open bottle; both grasps retained"
         },
         {
-          "id": "holding_sq",
+          "id": "holding_alignment",
           "kind": "grasp_optimization",
-          "label": "Whole-part superquadric seed for grasp optimization",
-          "policy": "part_sq",
+          "label": "Grasp optimization seed turned along the whole part",
+          "policy": "part_aligned",
           "non_target_clearance_mm": 3.0
         },
         {
@@ -354,12 +354,12 @@
         },
         {
           "from": "body",
-          "to": "holding_sq",
+          "to": "holding_alignment",
           "from_port": "target",
           "to_port": "target"
         },
         {
-          "from": "holding_sq",
+          "from": "holding_alignment",
           "to": "pick_bottle",
           "from_port": "grasp_optimization",
           "to_port": "grasp_optimization"

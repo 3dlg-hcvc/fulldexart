@@ -1,4 +1,4 @@
-"""Points on the surface of a superquadric mesh."""
+"""The point of a mesh nearest to a hand contact among the faces that oppose the contact."""
 
 import numpy as np
 import trimesh

@@ -34,7 +34,7 @@ The grasp of an episode, for the grasp synthesis
   joint_grasp_optimizer      the placed template as the starting point of the optimization, with articulation_seating, regrip and
                              part_mesh_repair
   native_smplx_hand          the hand of the SMPL-X body itself, with native_hand_factorization, body_model and pose_refinement
-  pad_contact, non_target_contact, finger_surface_collision, hand_joint_bounds, superquadric_material, manipulation_contact_objectives
+  pad_contact, non_target_contact, finger_surface_collision, hand_joint_bounds, surface_projection, manipulation_contact_objectives
                              contact of the pads, clearance from other parts, finger collision, joint ranges, projections and drive
   hand_comfort_gate          comfort of the wrist for a standing body
   episode_scene              the object and the places to stand, for the searches
