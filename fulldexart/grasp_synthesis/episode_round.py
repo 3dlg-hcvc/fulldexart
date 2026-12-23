@@ -280,6 +280,39 @@ def _placement_order(jobs):
     return sorted(jobs, key=lambda job: -counts[job[1].split('::')[1]])
 
 
+def _place_and_score(pool, rounds, jobs, cache):
+    """A round may score in its last placement slot while other rounds drain."""
+    from collections import Counter, deque
+    from threading import Lock
+
+    remaining = Counter(r for r, _ in jobs)
+    lock = Lock()
+    ready = deque()
+    early = set()
+    started = 0
+
+    def place(job, env):
+        nonlocal started
+        r, pair = job
+        with lock:
+            started += 1
+        r.synthesize_pair(pair, dict(env, FULLDEXART_CHORD_CACHE=cache))
+        with lock:
+            remaining[r] -= 1
+            # Give pending placement jobs priority. All writers of this
+            # round's tag must have exited before joining its files.
+            if not remaining[r]:
+                ready.append(r)
+            if pool.at_once == 1 or not ready or started < len(jobs):
+                return
+            completed = ready.popleft()
+            early.add(completed)
+        completed.score(env)
+
+    pool.map(place, jobs)
+    pool.map(lambda r, env: r.score(env), [r for r in rounds if r not in early])
+
+
 def synthesize(episode_dir, rounds, runs, cfg, *, device='cuda:0', threads=3, par_fit=2, closed_plan=True):
     """The rounds {tag: hands} of one episode (each with its results in <runs>/<tag>/). -> {tag: the episode record}"""
     from fulldexart.scene import config as scene_config
@@ -310,12 +343,10 @@ def synthesize(episode_dir, rounds, runs, cfg, *, device='cuda:0', threads=3, pa
     # The private field cache lives only for this parallel placement round.
     with tempfile.TemporaryDirectory(prefix='fulldexart-chords-') as cache, Pool(cfg.runtime.at_once, device, **pair_resources) as pool:
         log(f'{ep.name}: {len(unsettled())} pairs to place and optimize, {min(len(unsettled()), pool.at_once)} at once')
-        def place_pair(job, env):
-            env['FULLDEXART_CHORD_CACHE'] = cache
-            return job[0].synthesize_pair(job[1], env)
         jobs = unsettled()
-        pool.map(place_pair, _placement_order(jobs) if 1 < pool.at_once < len(jobs) else jobs)
-        pool.map(lambda r, env: r.score(env), rounds)
+        if 1 < pool.at_once < len(jobs):
+            jobs = _placement_order(jobs)
+        _place_and_score(pool, rounds, jobs, cache)
     with Pool(1, device, **ONE_PAIR) as pool:
         pool.map(lambda job, env: job[0].settle(job[1], env), unsettled())
     with Pool(cfg.runtime.at_once, device, **ONE_PAIR) as pool:

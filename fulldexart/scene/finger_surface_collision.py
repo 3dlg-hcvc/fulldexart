@@ -6,6 +6,7 @@ inside another finger and goes through its skin. The test samples the surfaces.
 
 import numpy as np
 import torch
+from fulldexart.grasp_synthesis.winding import finger_winding
 from fulldexart.grasp_synthesis.grasp_taxonomy.primitive_sdf import closest_mesh_points, mesh_winding_inside
 
 
@@ -164,7 +165,14 @@ class FingerSurfaceCollision:
             n = len(points)
             ids = torch.where(mask, torch.arange(n, device=vertices.device), n)
             ids = ids.sort().values[:capacity]
-            inside = mesh_winding_inside(points[ids.clamp_max(n - 1)], tris)
+            selected = points[ids.clamp_max(n - 1)]
+            fast = finger_winding(selected, tris)
+            if fast is None:
+                inside = mesh_winding_inside(selected, tris)
+            else:
+                inside, uncertain = fast
+                # Use the same unrestricted Torch retry as a capacity overflow.
+                overflow.append((uncertain & (ids < n)).any())
             row = mask.new_zeros(n + 1)
             row.scatter_(0, ids, inside & (ids < n))
             flags.append(row[:-1])

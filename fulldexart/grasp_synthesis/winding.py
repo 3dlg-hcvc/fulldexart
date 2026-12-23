@@ -22,7 +22,7 @@ def winding(points, triangles):
 
 if triton is not None:
     @triton.jit
-    def _angles(points, triangles, out, count, BLOCK: tl.constexpr):
+    def _angles(points, triangles, out, count, BLOCK: tl.constexpr, CLAMP: tl.constexpr = False):
         # One row per query. Keep the nine offsets and all products in registers.
         row = tl.program_id(0)
         col = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
@@ -44,6 +44,10 @@ if triton is not None:
         la = tl.sqrt_rn(ax * ax + az * az + ay * ay)
         lb = tl.sqrt_rn(bx * bx + bz * bz + by * by)
         lc = tl.sqrt_rn(cx * cx + cz * cz + cy * cy)
+        if CLAMP:
+            la = tl.maximum(la, 1.e-12)
+            lb = tl.maximum(lb, 1.e-12)
+            lc = tl.maximum(lc, 1.e-12)
         num = ax * tl.fma(by, cz, -bz * cy) + az * tl.fma(bx, cy, -by * cx) + ay * tl.fma(bz, cx, -bx * cz)
         den = (la * lb * lc + (ax * bx + az * bz + ay * by) * lc
                + (bx * cx + bz * cz + by * cy) * la + (cx * ax + cz * az + cy * ay) * lb)
@@ -94,3 +98,30 @@ def winding_batch(points, triangles, chunk):
 def inside(points, triangles, chunk, *, unsigned=False):
     w = winding_batch(points, triangles, chunk)
     return (w.abs() if unsigned else w) > .5
+
+
+def finger_winding(points, triangles):
+    """Fixed-size winding and a per-point ambiguity flag for the contact mask."""
+    global _failed
+    if (triton is None or _failed or not points.is_cuda or torch.version.hip
+            or points.dtype != torch.float32 or triangles.dtype != torch.float32
+            or not len(points) or not len(triangles)):
+        return None
+    total = points.new_zeros(len(points))
+    uncertain = torch.zeros_like(total, dtype=torch.bool)
+    try:
+        # Preserve mesh_winding_inside's clamping, chunk size and reduction order.
+        for faces in triangles.split(512):
+            angles = points.new_empty((len(points), len(faces)))
+            _angles[(len(points), triton.cdiv(len(faces), 256))](
+                points.contiguous(), faces.contiguous(), angles, len(faces),
+                BLOCK=256, CLAMP=True, enable_fp_fusion=False)
+            total += angles.sum(1)
+            lo, hi = torch.aminmax(angles, dim=1)
+            uncertain |= (lo < -6.283) | (hi > 6.283)
+    except triton.compiler.errors.CompilationError as exc:
+        _failed = True
+        warnings.warn(f'Finger winding unavailable, using Torch: {exc}')
+        return None
+    uncertain |= ((total.abs() - 2 * np.pi).abs() < .13) | ~torch.isfinite(total)
+    return total.abs() > 2 * np.pi, uncertain

@@ -1020,9 +1020,8 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
             if hp[k] is not None:
                 host[k, : len(hp[k])] = np.asarray(hp[k], np.float32)
         hpb["buf"].copy_(torch.from_numpy(host))
-        for k in range(N):
-            if hp_anchor[k] is not None:
-                hpb["anc"][k].copy_(hp_anchor[k])
+        if hp_anchor[0] is not None:
+            torch.stack(hp_anchor, out=hpb["anc"])
         return Kp
 
     rs = {"self": torch.zeros((), device=dev), "scene": torch.zeros((), device=dev)}
@@ -1347,25 +1346,27 @@ def _solve_fast(e, prior, grasp, stand, kw_all, phase=None):
         rs["scene"].fill_(ramp * w_scene)
 
     def rebuild_polygons(t, V, sole):
-        sole_h = sole[:, :, idx02].detach().cpu().numpy()
-        con = t["contact"]
-        Vh = C_h = None
+        sole_xz = sole.detach()[:, :, idx02]
+        sole_h = sole_xz.cpu().numpy()
+        anchors = sole_xz.mean(1).unbind() if feet_relative_balance else [None] * N
+        # Only contacting vertices enter the hull. Boolean indexing preserves
+        # pose and vertex order without copying a full body for each hit.
+        contacts = None
         if contact_support:
-            C_h = con.cpu().numpy()
-            if C_h.any():
-                rows_ = np.nonzero(C_h.any(1))[0]
-                Vh = dict(
-                    zip(rows_.tolist(), V[torch.as_tensor(rows_, device=dev)][:, :, idx02].detach().cpu().numpy())
-                )
+            con = t["contact"]
+            counts = con.sum(1).cpu().numpy()
+            if counts.any():
+                packed = V.detach()[con][:, idx02].cpu().numpy()
+                contacts = np.split(packed, counts.cumsum()[:-1])
         for k in range(N):
             sxz = sole_h[k]
-            if contact_support and bool(C_h[k].any()):
-                sxz = np.concatenate([sxz, Vh[k][C_h[k]]])
+            if contacts is not None and len(contacts[k]):
+                sxz = np.concatenate([sxz, contacts[k]])
             try:
                 hp[k] = support_halfplanes(sxz)
             except Exception:
                 hp[k] = None
-            hp_anchor[k] = sole[k][:, idx02].mean(0).detach() if feet_relative_balance else None
+            hp_anchor[k] = anchors[k]
 
     def rebuild_polygons_ref(t, V, sole):
         for k in range(N):

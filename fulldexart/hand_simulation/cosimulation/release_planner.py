@@ -252,7 +252,6 @@ class ReleasePlanner(ApproachPlanner):
         rb_ = None if self.reach is None else self._reach_for(K)
         if rb_ is not None:
             rb_S, rb_thr, rb_v = (t(rb_['S']), t(rb_['thr']), t(rb_['v']))
-            reach_r = torch.zeros(Bn, device=dev, dtype=Pb.dtype)
         opt = torch.optim.Adam([Cp, Cr, Cd], lr=1.0)
         lim_v, lim_a, lim_w = (c.get('rate_v_mm'), c.get('rate_a_mm'), c.get('rate_w_deg'))
         tol_f = float(c.get('resolution_mm', 2.0))
@@ -267,13 +266,15 @@ class ReleasePlanner(ApproachPlanner):
                 -1, idx, d, reduce='amin'
             )
 
-        def thr0(d_start, tol, margin, gid):
-            return torch.clamp(deepest(d_start, gid) - tol, max=margin)[gid]
+        # Distances at the initial grip are fixed for the whole window.
+        start_depth = [deepest(d, gid) for d, gid in zip(d0, (gS, gS, gB, gB))]
 
-        def thr(d, d_start, tol, margin, gid):
-            e_ = torch.cummax(torch.cat([deepest(d_start, gid)[None, None].expand(d.shape[0], 1, -1), deepest(d, gid)], 1), 1)[0][
-                :, 1:
-            ]
+        def thr0(depth, tol, margin, gid):
+            return torch.clamp(depth - tol, max=margin)[gid]
+
+        def thr(d, depth, tol, margin, gid):
+            history = torch.cat([depth[None, None].expand(d.shape[0], 1, -1), deepest(d, gid)], 1)
+            e_ = torch.cummax(history, 1)[0][:, 1:]
             return torch.clamp(e_ - tol, max=margin).gather(2, gid.expand_as(d))
 
         def chords(cX, da, tt, read, tol):
@@ -298,8 +299,8 @@ class ReleasePlanner(ApproachPlanner):
             return (sq, wr)
 
         t0S, t0B = (
-            (thr0(d0[0], 0.5, mS, gS), thr0(d0[1], tol_f, mS, gS)),
-            (thr0(d0[2], 0.5, mB, gB), thr0(d0[3], tol_f, mB, gB)),
+            (thr0(start_depth[0], 0.5, mS, gS), thr0(start_depth[1], tol_f, mS, gS)),
+            (thr0(start_depth[2], 0.5, mB, gB), thr0(start_depth[3], tol_f, mB, gB)),
         )
         c_h = mB + float(c.get('thin_mm', 4.0))
 
@@ -331,14 +332,14 @@ class ReleasePlanner(ApproachPlanner):
             dSf, dBf = (self._fixed_only(xs) * 1000.0, self._fixed_only(xb) * 1000.0)
             with torch.no_grad():
                 tSp, tSf, tBp, tBf = (
-                    thr(dSp, d0[0], 0.5, mS, gS),
-                    thr(dSf, d0[1], tol_f, mS, gS),
-                    thr(dBp, d0[2], 0.5, mB, gB),
-                    thr(dBf, d0[3], tol_f, mB, gB),
+                    thr(dSp, start_depth[0], 0.5, mS, gS),
+                    thr(dSf, start_depth[1], tol_f, mS, gS),
+                    thr(dBp, start_depth[2], 0.5, mB, gB),
+                    thr(dBf, start_depth[3], tol_f, mB, gB),
                 )
                 if lift is not None:
                     L_ = lift
-                    tg_ = torch.clamp(deepest(d0[0], gS)[None] + L_, max=mS)
+                    tg_ = torch.clamp(start_depth[0][None] + L_, max=mS)
                     tSp = torch.maximum(tSp, torch.where(L_ > 0, tg_, torch.full_like(tg_, -1000000000.0))[:, gS][None])
             vS = torch.maximum(torch.relu(tSp - dSp), torch.relu(tSf - dSf))
             vB = torch.maximum(torch.relu(tBp - dBp), torch.relu(tBf - dBf))
@@ -362,8 +363,35 @@ class ReleasePlanner(ApproachPlanner):
                 ttBp = torch.cat([first(t0B[0]), tBp], 1)
                 ttSf = torch.cat([first(t0S[1]), tSf], 1)
                 ttBf = torch.cat([first(t0B[1]), tBf], 1)
-            return (Rall, pall, comps.detach(), sg.detach(), motion, col, cS, cB,
-                    daSp, daBp, daSf, daBf, ttSp, ttBp, ttSf, ttBf)
+            # Rate and reach depend only on this trajectory. Replay their
+            # derivatives here, keeping each penalty separate for the final sum.
+            penalties = []
+            reach_r = torch.zeros(Bn, device=dev, dtype=Pb.dtype)
+            rate_r = torch.ones(Bn, device=dev, dtype=cS.dtype)
+            if lim_v is not None:
+                Pc_ = torch.cat([ppre[None].expand(Bn, -1, -1), pall, ppost[None].expand(Bn, -1, -1)], 1) * 1000.0
+                st_ = (Pc_[:, 1:] - Pc_[:, :-1]).norm(dim=-1)
+                ac_ = (Pc_[:, 2:] - 2 * Pc_[:, 1:-1] + Pc_[:, :-2]).norm(dim=-1)
+                Rc_ = torch.cat([Rpre[None].expand(Bn, -1, -1, -1), Rall, Rpost[None].expand(Bn, -1, -1, -1)], 1)
+                Rd_ = Rc_[:, 1:] @ Rc_[:, :-1].transpose(-1, -2)
+                an_ = torch.rad2deg(
+                    torch.acos(torch.clamp((Rd_[..., 0, 0] + Rd_[..., 1, 1] + Rd_[..., 2, 2] - 1.0) * 0.5, -0.999999, 0.999999))
+                )
+                penalties.extend([(torch.relu(st_ - lim_v) ** 2).sum(-1),
+                                  (torch.relu(ac_ - lim_a) ** 2).sum(-1),
+                                  (torch.relu(an_ - lim_w) ** 2).sum(-1)])
+                with torch.no_grad():
+                    rate_r = torch.maximum(torch.maximum(st_.amax(-1) / lim_v, ac_.amax(-1) / lim_a), an_.amax(-1) / lim_w)
+            if rb_ is not None:
+                wr_ = pall + torch.einsum('bkij,j->bki', Rall, rb_v)
+                dist_ = (wr_ - rb_S[None]).norm(dim=-1) * 1000.0
+                if K > 1:
+                    penalties.append((torch.relu(dist_[:, 1:K] - rb_thr[None, 1:K]) ** 2).sum(-1))
+                    with torch.no_grad():
+                        reach_r = (dist_[:, 1:K] / rb_thr[None, 1:K]).amax(-1)
+                        rate_r = torch.maximum(rate_r, reach_r)
+            return (Rall.detach(), pall.detach(), comps.detach(), sg.detach(), motion, col, cS, cB,
+                    daSp, daBp, daSf, daBf, ttSp, ttBp, ttSf, ttBf, rate_r, reach_r, *penalties)
 
         evaluate = self._trajectory_replay(trajectory, (Cp, Cr, Cd), iters)
         for it in range(iters):
@@ -373,7 +401,7 @@ class ReleasePlanner(ApproachPlanner):
             w_col = min(w_col_max, w_col_max ** min(1.0, frac / 0.5))
             opt.zero_grad()
             (Rall, pall, comps, sg, motion, col, cS, cB,
-             daSp, daBp, daSf, daBf, ttSp, ttBp, ttSf, ttBf) = evaluate(Cp, Cr, Cd)
+             daSp, daBp, daSf, daBf, ttSp, ttBp, ttSf, ttBf, rate_r, reach_r, *penalties) = evaluate(Cp, Cr, Cd)
             # The subdivision thresholds are stop-gradient outputs.
             ttSp, ttBp, ttSf, ttBf = (x.detach() for x in (ttSp, ttBp, ttSf, ttBf))
             read_p = lambda x_: self._part_only(x_, pR[:1], pT[:1]) * 1000.0
@@ -388,32 +416,9 @@ class ReleasePlanner(ApproachPlanner):
                 cBf, wBf = chords(cB, daBf, ttBf, read_f, 0.5 * tol_f)
                 col = col + cSf + cBf
                 wF = torch.maximum(wSf, wBf)
-            rate_r = torch.ones(Bn, device=dev, dtype=cS.dtype)
-            if lim_v is not None:
-                Pc_ = torch.cat([ppre[None].expand(Bn, -1, -1), pall, ppost[None].expand(Bn, -1, -1)], 1) * 1000.0
-                st_ = (Pc_[:, 1:] - Pc_[:, :-1]).norm(dim=-1)
-                ac_ = (Pc_[:, 2:] - 2 * Pc_[:, 1:-1] + Pc_[:, :-2]).norm(dim=-1)
-                Rc_ = torch.cat([Rpre[None].expand(Bn, -1, -1, -1), Rall, Rpost[None].expand(Bn, -1, -1, -1)], 1)
-                Rd_ = Rc_[:, 1:] @ Rc_[:, :-1].transpose(-1, -2)
-                an_ = torch.rad2deg(
-                    torch.acos(torch.clamp((Rd_[..., 0, 0] + Rd_[..., 1, 1] + Rd_[..., 2, 2] - 1.0) * 0.5, -0.999999, 0.999999))
-                )
-                col = (
-                    col
-                    + (torch.relu(st_ - lim_v) ** 2).sum(-1)
-                    + (torch.relu(ac_ - lim_a) ** 2).sum(-1)
-                    + (torch.relu(an_ - lim_w) ** 2).sum(-1)
-                )
-                with torch.no_grad():
-                    rate_r = torch.maximum(torch.maximum(st_.amax(-1) / lim_v, ac_.amax(-1) / lim_a), an_.amax(-1) / lim_w)
-            if rb_ is not None:
-                wr_ = pall + torch.einsum('bkij,j->bki', Rall, rb_v)
-                dist_ = (wr_ - rb_S[None]).norm(dim=-1) * 1000.0
-                if K > 1:
-                    col = col + (torch.relu(dist_[:, 1:K] - rb_thr[None, 1:K]) ** 2).sum(-1)
-                    with torch.no_grad():
-                        reach_r = (dist_[:, 1:K] / rb_thr[None, 1:K]).amax(-1)
-                        rate_r = torch.maximum(rate_r, reach_r)
+            # Preserve the sum order after the adaptive chord penalties.
+            for penalty in penalties:
+                col = col + penalty
             cost = motion + w_col * col
             cost.sum().backward()
             opt.step()

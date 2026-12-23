@@ -22,7 +22,7 @@ import torch.nn as nn
 from scipy.spatial import cKDTree
 
 from fulldexart import paths
-from fulldexart.hand_simulation.deformable_hand.edge_features import pack, segments, add_and_sum
+from fulldexart.hand_simulation.deformable_hand.edge_features import project, segments, add_and_sum
 
 TEST_EVERY = 10                   # contacts whose id is a multiple of this are held out
 P_SPIKE = 5000.0                  # kPa: a nodal pressure above this is a broken state
@@ -245,7 +245,12 @@ class GNN(nn.Module):
                 e = e + fe(torch.cat([e, h[dst], h[src]], 1))
                 agg = torch.zeros(h.shape, dtype=torch.float32, device=h.device).index_add_(0, dst, e.float())
             else:
-                update = fe(pack(e, h, dst, src))
+                linear, activation, output, norm = fe
+                hidden = project(linear, activation, e, h, dst, src)
+                projected = output(hidden)
+                del hidden
+                update = norm(projected)
+                del projected
                 e, agg = add_and_sum(e, update, starts, dst, h)
                 del update
             h = h + fn(torch.cat([h, agg.to(h.dtype)], 1))

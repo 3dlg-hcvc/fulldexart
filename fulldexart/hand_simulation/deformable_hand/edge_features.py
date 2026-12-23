@@ -34,6 +34,57 @@ if triton is not None:
             tl.store(out + k * WIDTH, a, valid[:, None])
 
 
+    @triton.jit
+    def _project(E, H, Dst, Src, W, Bias, Out, N, ROWS: tl.constexpr, K: tl.constexpr):
+        row = tl.program_id(0) * ROWS + tl.arange(0, ROWS)
+        col = tl.arange(0, 128)
+        valid = row < N
+        dst = tl.load(Dst + row, valid, 0)
+        src = tl.load(Src + row, valid, 0)
+        acc = tl.full((ROWS, 128), 0., tl.float32)
+        # Same channel order as cat([edge, destination, source]). Keep one
+        # accumulator across all three inputs, rounding only after bias.
+        for part in tl.static_range(3):
+            for tile in tl.static_range(128 // K):
+                k = tile * K + tl.arange(0, K)
+                if part == 0:
+                    x = tl.load(E + row[:, None] * 128 + k[None, :], valid[:, None], 0.)
+                elif part == 1:
+                    x = tl.load(H + dst[:, None] * 128 + k[None, :])
+                else:
+                    x = tl.load(H + src[:, None] * 128 + k[None, :])
+                weight = tl.load(W + col[:, None] * 384 + part * 128 + k[None, :])
+                acc = tl.dot(x.to(tl.bfloat16), tl.trans(weight), acc)
+        bias = tl.load(Bias + col)
+        # Match autocast rounding before and after SiLU.
+        x = (acc + bias[None, :]).to(tl.bfloat16).to(tl.float32)
+        activated = x / (1. + tl.exp(-x))
+        tl.store(Out + row[:, None] * 128 + col[None, :], activated, valid[:, None])
+
+
+def project(layer, activation, e, h, dst, src):
+    """Apply the first edge linear layer and SiLU without writing its 384-channel input."""
+    weight, bias = layer.weight, layer.bias
+    if (triton is not None and e.is_cuda and not torch.version.hip and not torch.is_grad_enabled()
+            and 1024 <= len(e) < 2**31 // 384 and e.shape[1] == h.shape[1] == 128
+            and type(layer) is torch.nn.Linear and type(activation) is torch.nn.SiLU
+            and weight.shape == (128, 384) and bias is not None
+            and e.dtype == h.dtype == weight.dtype == bias.dtype == torch.float32
+            and torch.is_autocast_enabled() and torch.get_autocast_dtype('cuda') == torch.bfloat16
+            and all(t.is_contiguous() and t.device == e.device for t in (e, h, dst, src, weight, bias))
+            and torch.cuda.get_device_capability(e.device)[0] >= 8):
+        try:
+            with torch.cuda.device(e.device):
+                out = torch.empty((len(e), 128), device=e.device, dtype=torch.bfloat16)
+                _project[(triton.cdiv(len(e), 64),)](
+                    e, h, dst, src, weight.bfloat16(), bias.bfloat16(), out, len(e), 64, 32, num_warps=4
+                )
+                return out
+        except triton.compiler.errors.CompilationError as exc:
+            warnings.warn(f'Contact projection unavailable, using Torch: {exc}')
+    return activation(layer(pack(e, h, dst, src)))
+
+
 def pack(e, h, dst, src):
     if (triton is not None and e.is_cuda and not torch.version.hip and not torch.is_grad_enabled()
             and len(e) >= 1024 and e.shape[1] == 128 and h.shape[1] == 128

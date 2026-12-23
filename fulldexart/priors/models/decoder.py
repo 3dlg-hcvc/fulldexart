@@ -1637,14 +1637,18 @@ class EEBridgePrior(BridgePrior):
         self._reach_frac = reach_frac                                        # also read by _gate
         t_ref = float(temp_refine if temp_refine is not None else (temp_fine if temp_fine is not None else temperature))
 
-        FEET = [7, 8, 10, 11]
+        # Reuse the joints of fixed and already decoded neighbours. A frame's
+        # entry is replaced after snapping and any prefix override.
+        cache_joints = skate_lambda > 0 or contact_lambda > 0 or plant_lambda > 0 or isir_lambda > 0
+        FEET = torch.tensor([7, 8, 10, 11], device=dev)
+        foot_pairs = (FEET[::2], FEET[1::2])
         Jst = torch.zeros(P, n, 22, 3, device=dev)                             # world joints of the known frames (anti-skating)
         touched = torch.zeros(P, n, self.ne, dtype=torch.bool, device=dev)    # blocks not drawn from the model's conditional
 
         def frame_joints(h_, t_, r_, p_, hd_):
             return self.fk(orient(hd_, t_), r_) + torch.cat([p_, h_], -1)[:, None]
 
-        if skate_lambda > 0 or contact_lambda > 0:
+        if cache_joints or snap_cm > 0:
             for i in fixed:
                 Jst[:, i] = frame_joints(st["h"][:, i], st["tilt"][:, i], st["rot"][:, i], st["pos"][:, i], st["head"][:, i])
 
@@ -1666,18 +1670,15 @@ class EEBridgePrior(BridgePrior):
 
         isir_shift = None
         H0F = torch.tensor(_H0_FEET, device=dev)
-        snap_floor = None
-        if snap_cm > 0:                                                          # the given frames' lowest feet: the floor
+        snap_floor = plant_floor = None
+        if snap_cm > 0 or plant_lambda > 0:
             with torch.no_grad():
-                Jf_ = torch.stack([frame_joints(st["h"][:, i], st["tilt"][:, i], st["rot"][:, i], st["pos"][:, i], st["head"][:, i])
-                                   for i in sorted(fixed)], 1)
-                snap_floor = (Jf_[:, :, [7, 8, 10, 11], 2] - H0F).amin(-1).amin(-1)
-        plant_floor = None
-        if plant_lambda > 0:                                                     # the known frames' lowest feet: the floor
-            with torch.no_grad():
-                Jf_ = torch.stack([frame_joints(st["h"][:, i], st["tilt"][:, i], st["rot"][:, i], st["pos"][:, i], st["head"][:, i])
-                                   for i in sorted(fixed)], 1)
-                plant_floor = (Jf_[:, :, [7, 8, 10, 11], 2] - H0F).amin(-1).amin(-1)
+                Jf_ = Jst[:, sorted(fixed)]
+                floor = (Jf_[:, :, FEET, 2] - H0F).amin(-1).amin(-1)
+                if snap_cm > 0:
+                    snap_floor = floor
+                if plant_lambda > 0:
+                    plant_floor = floor
         # The observations and state buffers live for one window. Updates to
         # st are in place, so the graph reads the latest frames on each replay.
         has_budget = obs is not None and bool((obs["budget_travel_on"] | obs["budget_turn_on"]).any())
@@ -1939,27 +1940,25 @@ class EEBridgePrior(BridgePrior):
                 if isir_on:                                                       # i-SIR tilt: the planted feet stay put
                     Jc_ = J.view(P, K, 22, 3)
                     qm, qp = (q - 1).clamp_min(0), (q + 1).clamp(max=n - 1)
-                    fj = lambda i_: frame_joints(st["h"][pr, i_], st["tilt"][pr, i_], st["rot"][pr, i_], st["pos"][pr, i_], st["head"][pr, i_])  # noqa: E731
-                    Jm, Jp = fj(qm), fj(qp)
+                    Jm, Jp = Jst[pr, qm], Jst[pr, qp]
                     cost_ = torch.zeros(P, K, device=dev)
                     for i_, (an, to) in enumerate(((7, 10), (8, 11))):
                         lowm = torch.minimum(Jm[:, an, 2] - H0F[i_], Jm[:, to, 2] - H0F[2 + i_]) - isir_shift < 0.02
                         lowp = torch.minimum(Jp[:, an, 2] - H0F[i_], Jp[:, to, 2] - H0F[2 + i_]) - isir_shift < 0.02
-                        still = (Jp[:, [an, to], :2] - Jm[:, [an, to], :2]).norm(dim=-1).max(-1).values < 0.10
+                        still = (Jp[:, foot_pairs[i_], :2] - Jm[:, foot_pairs[i_], :2]).norm(dim=-1).max(-1).values < 0.10
                         pl_ = lowm & lowp & still & (q > 0) & (q < n - 1)
-                        mid = 0.5 * (Jm[:, [an, to]] + Jp[:, [an, to]])
-                        cost_ = cost_ + (Jc_[:, :, [an, to]] - mid[:, None]).norm(dim=-1).sum(-1) * 100 * pl_[:, None].float()
+                        mid = 0.5 * (Jm[:, foot_pairs[i_]] + Jp[:, foot_pairs[i_]])
+                        cost_ = cost_ + (Jc_[:, :, foot_pairs[i_]] - mid[:, None]).norm(dim=-1).sum(-1) * 100 * pl_[:, None].float()
                     lw = lw - isir_lambda * cost_
                 if plant_rows is not None:                                        # plant tilt: no near misses of planted feet
                     Jc_ = J.view(P, K, 22, 3)
-                    fj = lambda i_: frame_joints(st["h"][pr, i_], st["tilt"][pr, i_], st["rot"][pr, i_], st["pos"][pr, i_], st["head"][pr, i_])  # noqa: E731
                     cost_ = torch.zeros(P, K, device=dev)
                     for nb, ok_ in ((l, torch.ones_like(rp_, dtype=torch.bool)), (rp_.clamp_min(0), rp_ >= 0)):
-                        Jn = fj(nb)
+                        Jn = Jst[pr, nb]
                         for i_, (an, to) in enumerate(((7, 10), (8, 11))):
                             low_n = torch.minimum(Jn[:, an, 2] - H0F[i_], Jn[:, to, 2] - H0F[2 + i_]) - plant_floor < 0.02
                             low_c = torch.minimum(Jc_[:, :, an, 2] - H0F[i_], Jc_[:, :, to, 2] - H0F[2 + i_]) - plant_floor[:, None] < 0.02
-                            dpl = (Jc_[:, :, [an, to], :2] - Jn[:, None, [an, to], :2]).norm(dim=-1).mean(-1) * 100
+                            dpl = (Jc_[:, :, foot_pairs[i_], :2] - Jn[:, None, foot_pairs[i_], :2]).norm(dim=-1).mean(-1) * 100
                             phi = torch.where(dpl < 3.0, dpl, ((8.0 - dpl) * 0.6).clamp_min(0))
                             cost_ = cost_ + phi * (low_n & ok_)[:, None].float() * low_c.float()
                     lw = lw - plant_lambda * cost_ * plant_rows[:, None].float()
@@ -1969,13 +1968,13 @@ class EEBridgePrior(BridgePrior):
                 d = d.view(P, K, self.ne, MAX_DIM)[pr, pick]
                 touched[pr, q] = st_k["touched"].view(P, K, self.ne)[pr, pick]
                 rexc = exc - col["w"] * st_k["pen"].view(P, K) if col is not None else exc   # the targets' own excess
-                stats["unreachable"] += int((rexc[pr, pick] > 1e-6).sum())
+                stats["unreachable"] += (rexc[pr, pick] > 1e-6).sum()
                 if col is not None:
-                    stats["collide_left"] += int((st_k["pen"].view(P, K)[pr, pick] > 0).sum())
+                    stats["collide_left"] += (st_k["pen"].view(P, K)[pr, pick] > 0).sum()
             else:
                 touched[pr, q] = st_k["touched"]
-                stats["unreachable"] += int(st_k["unreachable"])
-            stats["reach"] += int(oq["end_on"].sum() + (oq["head_pos_on"].sum())) if oq is not None else 0
+                stats["unreachable"] += st_k["unreachable"]
+            stats["reach"] += oq["end_on"].sum() + oq["head_pos_on"].sum() if oq is not None else 0
             fs_check()                                  # the frame's deferred Categorical checks (fastsample)
             self._update_leg_base(d, fr)
             if snap_cm > 0 and (Tr is not None or not snap_sweeps_only) \
@@ -1991,10 +1990,10 @@ class EEBridgePrior(BridgePrior):
                         st[k_][pc, qc] = prefix["st"][k_][pc, qc]
                     touched[pc, qc] = True
                     hq, tq, rq, pq, headq = (st[k_][pr, q] for k_ in ("h", "tilt", "rot", "pos", "head"))
-            if skate_lambda > 0 or contact_lambda > 0:
+            if cache_joints:
                 Jst[pr, q] = frame_joints(hq, tq, rq, pq, headq)
         fs_check()
-        self.last_stats = stats
+        self.last_stats = {k: int(v) for k, v in stats.items()}
         self.last_rank = rank                                                   # the generation order (exact likelihood: sequence_nll)
         self.last_touched = touched     # (P,n,ne) blocks prefilled / conditioned on prescribed values / gated, last draw of each frame
         return st

@@ -319,19 +319,39 @@ def fit(source, episode, candidate_id, output, device, seat_anchor=None, bounds_
     # vertices. Keep the host correspondence refresh outside the replay.
     patch_groups = tuple(dict.fromkeys(key[0] for key, _, _ in pairs))
 
-    def patch_for(group):
-        def geometry(vertices):
-            return opposition._patch_geometry(vertices, opposition.faces, group.faces)
-
+    def replay_geometry(fn, *extra_inputs):
         if use_graphs:
             try:
                 with torch.cuda.device(initial.device):
-                    replay = torch.cuda.make_graphed_callables(
-                        geometry, (initial.clone().requires_grad_(),), num_warmup_iters=2)
-                return lambda v: replay(v) if torch.is_grad_enabled() else geometry(v)
+                    samples = (initial.clone().requires_grad_(), *extra_inputs)
+                    replay = torch.cuda.make_graphed_callables(fn, samples, num_warmup_iters=2)
+                return lambda *args: replay(*args) if torch.is_grad_enabled() else fn(*args)
             except RuntimeError as exc:
-                print(f"Fit patch running eagerly ({str(exc).splitlines()[0]})", flush=True)
-        return geometry
+                print(f"Fit {fn.__name__} running eagerly ({str(exc).splitlines()[0]})", flush=True)
+        return fn
+
+    def patch_for(group):
+        def geometry(vertices):
+            return opposition._patch_geometry(vertices, opposition.faces, group.faces)
+        return replay_geometry(geometry)
+
+    def pin_normals(v):
+        return J.K._vertex_normals(v, faces)[pins]
+
+    def finger_touch(v, q):
+        gaps = finger_gaps((v[pins] - q).norm(dim=-1))
+        touch = float(FINGER_TOUCH) * torch.relu(gaps - float(TOUCH_MARGIN)).square().sum()
+        return gaps, touch
+
+    def posture_loss(pose):
+        rotations = batch_rodrigues(pose.reshape(-1, 3))
+        dev = (rotations - authored_rot).square().sum(dim=(-1, -2)) * .5
+        return 5 * float(POSTURE_SCALE) * dev.mean()
+
+    if use_graphs:
+        pin_normals = replay_geometry(pin_normals)
+        finger_touch = replay_geometry(finger_touch, initial[pins])
+        posture_loss = _replay_scalar(posture_loss)
 
     # Keep the groups separate so their vertex gradients accumulate in the
     # same order, including when multiple groups share vertices.
@@ -353,14 +373,13 @@ def fit(source, episode, candidate_id, output, device, seat_anchor=None, bounds_
         from fulldexart.scene.manipulation_contact_objectives import motion_drive_cos, opposition_motion_cos
         v = fit_hand(hp, go, tr)
         zero = v.sum() * 0
-        hn = J.K._vertex_normals(v, faces)[pins]
+        hn = pin_normals(v)
         q, ids = project_pins(mesh, v[pins].detach().cpu().numpy(), hn.detach().cpu().numpy(),
                               distance_weight=20000., normal_weight=1.)
         q = tensor(q)
         on = tensor(mesh.face_normals[ids])
         contact = (v[pins] - q).square().sum(-1).mean()
-        gaps = finger_gaps((v[pins] - q).norm(dim=-1))
-        touch = float(FINGER_TOUCH) * torch.relu(gaps - float(TOUCH_MARGIN)).square().sum()
+        gaps, touch = finger_touch(v, q)
         incidence = (1 + (hn * on).sum(-1)).square().mean()
         paired = pair_normal = hand_opposition = zero
         motion_pairs = []
@@ -405,9 +424,7 @@ def fit(source, episode, candidate_id, output, device, seat_anchor=None, bounds_
         _fp = 100000 * penetration.loss(v, depths=depths)
         selfterm = selfterm + _fp
         self_parts['finger_penetration'] = _fp
-        rotations = batch_rodrigues(hp.reshape(-1, 3))
-        _dev = (rotations - authored_rot).square().sum(dim=(-1, -2)) * .5
-        posture = 5 * float(POSTURE_SCALE) * _dev.mean()
+        posture = posture_loss(hp)
         prior = .01 * J.K.MP.pose_prior(hp)
         lever = zero
         lever_m = None
